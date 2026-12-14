@@ -117,9 +117,10 @@ enum Store {
 
     /// Stores to find songs in by the names Music shows. Music shows the account's store in Music's language,
     /// which for an English Music is often the US store's names: the store that worked last time goes first.
+    /// The UK store comes last: it has English names for songs the US store doesn't sell.
     static var lookupCandidates: [String] {
         var out: [String] = []
-        for c in [UserDefaults.standard.string(forKey: Pref.sourceStore), account, "us"] {
+        for c in [UserDefaults.standard.string(forKey: Pref.sourceStore), account, "us", "gb"] {
             if let c, !c.isEmpty, !out.contains(c) { out.append(c) }
         }
         return out

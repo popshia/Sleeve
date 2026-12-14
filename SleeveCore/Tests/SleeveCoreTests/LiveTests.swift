@@ -22,4 +22,18 @@ final class LiveTests: XCTestCase {
         XCTAssertEqual(recs[2].status, .noChange)  // already original: no gb search, no lookups
         print(recs.map { "\($0.key.album): \($0.status) \($0.changes.map(\.after))" })
     }
+
+    /// Not sold in the US store: Music shows the UK store's English names, so gb must be tried after us.
+    func testEnglishNamesFromUKStore() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SLEEVE_LIVE"] == "1")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sleeve-live-\(UUID())")
+        var planner = Planner(catalog: Catalog(cacheDir: dir), lookupStores: ["tw", "us", "gb"], names: .taiwan)
+        let a = LocalTrack(persistentID: "A", name: "Harugatomori - When Spring Glows", artist: "Kenshi Yonezu",
+                           album: "Harugatomori - When Spring Glows - Single", albumArtist: "Kenshi Yonezu",
+                           trackNumber: 1, discNumber: 1, duration: 204.8, genre: "J-Pop")
+        let recs = try await planner.resolve([(a.albumKey, a, [a])])
+        XCTAssertEqual(recs[0].region, .jp)
+        XCTAssertEqual(recs[0].changes.first?.after[.name], "春が灯り - When Spring Glows")
+        XCTAssertEqual(recs[0].changes.first?.after[.artist], "米津玄師")
+    }
 }
