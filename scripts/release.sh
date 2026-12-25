@@ -8,12 +8,15 @@ cd "$(dirname "$0")/.."
 VERSION=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"/\1/p' project.yml)
 TAG="v$VERSION"
 [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first."; exit 1; }
-git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && { echo "$TAG already exists; bump MARKETING_VERSION in project.yml."; exit 1; }
+# a tag that is only on GitHub counts too: people already have that version
+{ git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; } \
+  && { echo "$TAG already exists; bump MARKETING_VERSION in project.yml."; exit 1; }
 # Release notes (also shown in the app's update prompt and in Settings → About), written for people using Sleeve:
 # what changed for them, not how. One "- " line per change under "## What's new".
 NOTES="release-notes/$VERSION.md"
 [ -f "$NOTES" ] || { echo "Write $NOTES first (see release-notes/ for examples)."; exit 1; }
-
+KEY=$(sed -n 's/^ *SLEEVE_UPDATE_KEY: *"\(.*\)".*/\1/p' project.yml)
+[ -n "$KEY" ] || echo "Warning: no SLEEVE_UPDATE_KEY in project.yml, so apps can't check that updates come from you (see scripts/signing.swift)."
 
 xcodebuild -project Sleeve.xcodeproj -scheme Sleeve -configuration Release -derivedDataPath build -quiet build
 STAGE=build/dmg
@@ -32,9 +35,17 @@ ditto build/Build/Products/Release/Sleeve.app "$STAGE/ReTag.app"
 hdiutil create -volname "Sleeve $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$LEGACY" >/dev/null
 hdiutil verify "$LEGACY" >/dev/null
 
+# signed with your private key, and checked against the public key the app has: a release it would refuse stops here
+SIGS=""
+if [ -n "$KEY" ]; then
+  swift scripts/signing.swift sign "$DMG" > "$DMG.sig"
+  swift scripts/signing.swift verify "$DMG" "$DMG.sig" "$KEY"
+  SIGS="$DMG.sig"
+fi
+
 # the release creates the tag on GitHub, so a release that fails halfway can simply be run again
 git push -q origin HEAD
-gh release create "$TAG" "$DMG" "$LEGACY" --target "$(git rev-parse HEAD)" --title "Sleeve $VERSION" --notes-file "$NOTES"
+gh release create "$TAG" "$DMG" "$LEGACY" $SIGS --target "$(git rev-parse HEAD)" --title "Sleeve $VERSION" --notes-file "$NOTES"
 git fetch -q origin tag "$TAG"
 echo "Released $TAG with $DMG"
 
