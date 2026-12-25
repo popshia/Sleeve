@@ -50,6 +50,20 @@ final class PlannerTests: XCTestCase {
         XCTAssertTrue(rec.changes.isEmpty)
     }
 
+    func testSongMissingFromTheTargetStoreMakesTheAlbumPartial() async throws {
+        // Taiwan sells the album without its second song: that song would keep its old name under the new album name
+        var p = try planner(tw: [], names: .own)
+        var second = seed
+        second.persistentID = "B"; second.name = "Bonus"; second.trackNumber = 6
+        var bonus = row("Bonus", "Seiseidoudou")
+        bonus.trackId = 2; bonus.trackNumber = 6
+        try JSONEncoder().encode([row("Gedosanka", "Seiseidoudou"), bonus]).write(to: p.catalog.albumFile(id, "us"))
+        let rec = try await p.resolve([(seed.albumKey, seed, [seed, second])])[0]
+        XCTAssertEqual(rec.status, .partial)
+        XCTAssertFalse(rec.isConfident)
+        XCTAssertEqual(rec.changes.map(\.after), [[.name: "外道讃歌"]])  // no album name for part of an album
+    }
+
     func testGenreSkipsStoresItsNamesDoNotComeFrom() async throws {
         // a J-Pop album found in the US store, with each song's own store: Taiwan is never looked up
         var p = try planner(tw: [], names: .own)

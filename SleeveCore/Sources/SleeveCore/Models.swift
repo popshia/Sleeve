@@ -109,6 +109,12 @@ public struct TrackChange: Codable, Hashable, Sendable {
 public enum AlbumStatus: String, Codable, Sendable {
     case change, partial, noChange, notJPTW, notFound, disabledRegion  // notJPTW: no language Sleeve knows
     case notInStore  // a known language, but the store its names come from doesn't sell it
+    case lookupFailed  // the catalog couldn't answer for this album: the next run tries again
+
+    /// A status from a newer Sleeve reads as not found, so one record can't make a whole saved list unreadable.
+    public init(from decoder: Decoder) throws {
+        self = AlbumStatus(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .notFound
+    }
 }
 
 /// One song of a local album, enough to spot the same song twice.

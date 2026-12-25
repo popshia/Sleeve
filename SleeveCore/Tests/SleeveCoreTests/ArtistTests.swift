@@ -40,4 +40,12 @@ final class ArtistTests: XCTestCase {
         XCTAssertEqual(g.map(\.names), [["GorDoN", "國蛋"], ["VAUNDY", "Vaundy"], ["蛋堡", "Soft Lipa"]])
         XCTAssertEqual(g[0].songs, ["GorDoN": 2, "國蛋": 1])
     }
+
+    func testRenamesListsOnlySongsThatChange() {
+        let a = LocalTrack(persistentID: "1", name: "Run (feat. 國蛋)", artist: "Solo", album: "A", albumArtist: "Solo", trackNumber: 1, discNumber: 1, duration: 1, genre: "")
+        let b = LocalTrack(persistentID: "2", name: "國蛋", artist: "蛋堡的歌", album: "A", albumArtist: "", trackNumber: 1, discNumber: 1, duration: 1, genre: "")
+        let plan = ArtistNames.renames(in: [a, b], map)
+        XCTAssertEqual(plan.after, ["1": [.name: "Run (feat. GorDoN)"]])
+        XCTAssertEqual(plan.before, ["1": [.name: "Run (feat. 國蛋)"]])
+    }
 }

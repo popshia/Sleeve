@@ -30,6 +30,8 @@
 	<string>Sleeve reads how Music groups your songs into albums, to find albums Music shows twice.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>SleeveUpdateKey</key>
+	<string>$(SLEEVE_UPDATE_KEY)</string>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>

@@ -63,22 +63,6 @@
         }
       }
     },
-    "%@ · ^[%lld track](inflect: true)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ · ^[%2$lld track](inflect: true)"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$lld 首歌曲"
-          }
-        }
-      }
-    },
     "%@. Click to see them in History.": {
       "localizations": {
         "zh-Hant": {
@@ -291,6 +275,16 @@
         }
       }
     },
+    "A rejoin that may have left a temporary album name": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新合併時可能留下了暫時的專輯名稱"
+          }
+        }
+      }
+    },
     "A text file with Sleeve's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.": {
       "localizations": {
         "zh-Hant": {
@@ -421,22 +415,12 @@
         }
       }
     },
-    "Albums and artist names you keep, and albums you remove from Not found, are shared with Sleeve on your other Macs through iCloud Drive, in its Sleeve folder.": {
+    "Albums and artist names you keep, and albums you remove from Not found, are shared with Sleeve on your other Macs through iCloud Drive, in its ReTag folder (Sleeve's earlier name).": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你保留的專輯與演出者名稱，以及你從「找不到」移除的專輯，會透過 iCloud 雲碟的 Sleeve 資料夾，與你其他 Mac 上的 Sleeve 共用。"
-          }
-        }
-      }
-    },
-    "Albums by language": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "各語言的專輯"
+            "value": "你保留的專輯和藝人名稱，以及你從「找不到」移除的專輯，會透過 iCloud 雲碟的 ReTag 資料夾（Sleeve 以前的名稱），與你其他 Mac 上的 Sleeve 共用。"
           }
         }
       }
@@ -457,6 +441,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "保留名稱的專輯"
+          }
+        }
+      }
+    },
+    "Albums to review by language": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各語言待確認的專輯"
           }
         }
       }
@@ -491,22 +485,22 @@
         }
       }
     },
+    "All albums": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有專輯"
+          }
+        }
+      }
+    },
     "Albums you chose Keep current names for, or restored from History. Runs don't suggest the same names for them again, and Auto write leaves them alone.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "你選了「保留目前名稱」或從「紀錄」還原的專輯。之後執行不會再建議同樣的名稱，「自動寫入」也不會動它們。"
-          }
-        }
-      }
-    },
-    "Albums you chose Keep current names for. Forgetting one puts it back in Pending review.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你選擇「保留目前名稱」的專輯。忘記後會回到待確認。"
           }
         }
       }
@@ -591,6 +585,16 @@
         }
       }
     },
+    "Apple's store didn't answer for ^[%lld album](inflect: true). The next run tries again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 商店沒有回覆 %lld 張專輯的查詢，下次執行會再試一次。"
+          }
+        }
+      }
+    },
     "Apple's store didn't answer. It limits how often apps can search, so try again in a few minutes.": {
       "localizations": {
         "zh-Hant": {
@@ -661,22 +665,12 @@
         }
       }
     },
-    "Auto write writes complete albums with clear evidence; everything else waits in Review → Pending review": {
+    "Auto write writes complete albums with clear evidence; everything else waits in Review": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "「自動寫入」會寫入證據明確的完整專輯，其餘的會留在「確認」→「待確認」"
-          }
-        }
-      }
-    },
-    "Auto written": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已自動寫入"
+            "value": "「自動寫入」會寫入證據明確的完整專輯，其餘的會留在「確認」"
           }
         }
       }
@@ -697,6 +691,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "上一步"
+          }
+        }
+      }
+    },
+    "Background check failed": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景檢查失敗"
           }
         }
       }
@@ -871,6 +875,26 @@
         }
       }
     },
+    "Check for Duplicate Artists": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢查重複的藝人"
+          }
+        }
+      }
+    },
+    "Check for Split Albums": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢查分散的專輯"
+          }
+        }
+      }
+    },
     "Check for Updates": {
       "localizations": {
         "zh-Hant": {
@@ -1021,6 +1045,16 @@
         }
       }
     },
+    "Checking a big library again can take hours. Albums you removed from Not found are listed again, on your other Macs too.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新檢查大型資料庫可能要花好幾個小時。你從「找不到」移除的專輯會再次列出，其他 Mac 上也是。"
+          }
+        }
+      }
+    },
     "Checking Artists…": {
       "localizations": {
         "zh-Hant": {
@@ -1037,6 +1071,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在檢查資料庫…"
+          }
+        }
+      }
+    },
+    "Chinese": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中文"
+          }
+        }
+      }
+    },
+    "Chinese songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中文歌曲"
           }
         }
       }
@@ -1111,6 +1165,16 @@
         }
       }
     },
+    "Click Open Music so Sleeve can see whether it's allowed. If macOS asks, click OK.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按一下「打開音樂」，Sleeve 才能確認是否已獲允許。如果 macOS 詢問，請按「好」。"
+          }
+        }
+      }
+    },
     "Cobalt": {
       "localizations": {
         "zh-Hant": {
@@ -1121,22 +1185,22 @@
         }
       }
     },
-    "Colors for buttons, the record label and the language badges. Status colors stay the same: orange for Pending review, green for written.": {
+    "Colors for buttons, the record label and the language badges. Status colors stay the same: orange for albums to review, green for written. Sleeve is always dark, whatever macOS uses.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按鈕、唱片標籤和語言標記的顏色。狀態顏色不變：待確認為橘色，已寫入為綠色。"
+            "value": "按鈕、唱片標籤和語言標記的顏色。狀態顏色不變：待確認為橘色，已寫入為綠色。不論 macOS 使用哪種外觀，Sleeve 一律是深色。"
           }
         }
       }
     },
-    "Confident means a complete album with clear evidence. Everything else waits in Review → Pending review, and every write is backed up in History.": {
+    "Confident means a complete album with clear evidence. Everything else waits in Review, and every write is backed up in History.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "有把握是指專輯完整且證據明確。其他變更會留在「確認」→「待確認」，每次寫入都會在「紀錄」中備份。"
+            "value": "有把握是指專輯完整且證據明確。其他變更會留在「確認」，每次寫入都會在「紀錄」中備份。"
           }
         }
       }
@@ -1391,6 +1455,16 @@
         }
       }
     },
+    "Every song gets this album name and album artist. A backup is saved in History first.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每首歌都會改成這個專輯名稱和專輯藝人。會先在「紀錄」中儲存備份。"
+          }
+        }
+      }
+    },
     "Every song has the same album and album artist, but Music keeps them as separate albums. Rejoin renames the album for a moment and back, so Music files the songs as one album.": {
       "localizations": {
         "zh-Hant": {
@@ -1401,12 +1475,12 @@
         }
       }
     },
-    "Every song has the same names, but Music keeps the songs as separate albums.": {
+    "Every song has the same names, but Music keeps the songs as separate albums. Rejoining them changes no names, so there is nothing to undo.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每首歌的名稱都一樣，但 Music 還是把它們分成不同的專輯。"
+            "value": "每首歌的名稱都一樣，但 Music 還是把它們分成不同的專輯。重新合併不會更改名稱，所以沒有東西需要還原。"
           }
         }
       }
@@ -1521,12 +1595,52 @@
         }
       }
     },
+    "Forget ^[%lld album](inflect: true)?": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要忘記 %lld 張專輯嗎？"
+          }
+        }
+      }
+    },
     "Forget All": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "全部忘記"
+          }
+        }
+      }
+    },
+    "Forget All…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部忘記…"
+          }
+        }
+      }
+    },
+    "Forget which songs Sleeve has checked?": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要忘記 Sleeve 檢查過哪些歌曲嗎？"
+          }
+        }
+      }
+    },
+    "Forget…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忘記…"
           }
         }
       }
@@ -1571,12 +1685,12 @@
         }
       }
     },
-    "Go back and allow access to Music to see your playlists.": {
+    "Go back a step and open Music or allow access to it to see your playlists.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請返回上一步允許取用「音樂」，才能看到你的播放列表。"
+            "value": "請返回上一步，打開「音樂」或允許取用，才能看到你的播放列表。"
           }
         }
       }
@@ -1711,6 +1825,16 @@
         }
       }
     },
+    "Interrupted: Sleeve didn't see how this ended, and checks it on the next run": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已中斷：Sleeve 不知道這次寫入的結果，下次執行時會檢查"
+          }
+        }
+      }
+    },
     "Japan": {
       "localizations": {
         "zh-Hant": {
@@ -1741,7 +1865,7 @@
         }
       }
     },
-    "Japanese songs get the Japan store's names, Taiwanese songs the Taiwan store's, English songs the US store's.": {
+    "Japanese songs get the Japan store's names, Chinese songs the Taiwan store's, English songs the US store's.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -1791,6 +1915,26 @@
         }
       }
     },
+    "Keep the current names for the selected albums and take them out of Review": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留所選專輯的目前名稱，並移出「確認」"
+          }
+        }
+      }
+    },
+    "Keep the current names for this album and take it out of Review": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留這張專輯目前的名稱，並移出「確認」"
+          }
+        }
+      }
+    },
     "Keep current names": {
       "localizations": {
         "zh-Hant": {
@@ -1801,22 +1945,12 @@
         }
       }
     },
-    "Keep the current names for the selected albums and take them out of Pending review": {
+    "Keep Current Names": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "保留所選專輯的目前名稱，並將其移出「待確認」"
-          }
-        }
-      }
-    },
-    "Keep the current names for this album and take it out of Pending review": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保留這張專輯目前的名稱，並移出待確認"
+            "value": "保留目前名稱"
           }
         }
       }
@@ -1827,16 +1961,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "保留 %@"
-          }
-        }
-      }
-    },
-    "Kept names": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保留的名稱"
           }
         }
       }
@@ -2007,6 +2131,32 @@
         }
       }
     },
+    "Merge ^[%lld song](inflect: true) into %@?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Merge ^[%1$lld song](inflect: true) into %2$@?"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要將 %1$lld 首歌合併到「%2$@」嗎？"
+          }
+        }
+      }
+    },
+    "Merge…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合併…"
+          }
+        }
+      }
+    },
     "Merged ^[%lld song](inflect: true)": {
       "localizations": {
         "zh-Hant": {
@@ -2107,6 +2257,16 @@
         }
       }
     },
+    "Music isn't open": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」尚未打開"
+          }
+        }
+      }
+    },
     "Music opens in the background if it isn't running. Sleeve only changes song, artist and album names, and saves a backup before every write.": {
       "localizations": {
         "zh-Hant": {
@@ -2153,6 +2313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "「音樂」仍把這些歌分成不同的專輯，請過一分鐘再試一次。"
+          }
+        }
+      }
+    },
+    "Music stopped answering. Open Music and check that it isn't showing a message, then try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」沒有回應。請打開「音樂」，確認沒有顯示任何訊息，然後再試一次。"
           }
         }
       }
@@ -2277,16 +2447,6 @@
         }
       }
     },
-    "No albums kept.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "沒有保留的專輯。"
-          }
-        }
-      }
-    },
     "No albums yet": {
       "localizations": {
         "zh-Hant": {
@@ -2397,6 +2557,16 @@
         }
       }
     },
+    "Not checked": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未檢查"
+          }
+        }
+      }
+    },
     "Not found": {
       "localizations": {
         "zh-Hant": {
@@ -2447,6 +2617,16 @@
         }
       }
     },
+    "Nothing to review in this language": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個語言沒有需要確認的專輯"
+          }
+        }
+      }
+    },
     "Notify me when a background check finds changes": {
       "localizations": {
         "zh-Hant": {
@@ -2483,6 +2663,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "同一張專輯，%lld 個名稱"
+          }
+        }
+      }
+    },
+    "Open Music": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開音樂"
           }
         }
       }
@@ -2553,16 +2743,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "部分"
-          }
-        }
-      }
-    },
-    "Pending review": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "待確認"
           }
         }
       }
@@ -2697,6 +2877,16 @@
         }
       }
     },
+    "Sleeve adds “(Sleeve)” to the album name and takes it off again. Leave Music open until it's done.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleeve 會在專輯名稱後加上「(Sleeve)」再拿掉。完成前請不要關閉「音樂」。"
+          }
+        }
+      }
+    },
     "Sleeve asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.": {
       "localizations": {
         "zh-Hant": {
@@ -2727,6 +2917,16 @@
         }
       }
     },
+    "Sleeve can't save its lists: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleeve 無法儲存清單：%@"
+          }
+        }
+      }
+    },
     "Sleeve checks the album each song is on, using your Mode and Sources language settings.": {
       "localizations": {
         "zh-Hant": {
@@ -2743,6 +2943,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sleeve 在「音樂」中找不到這些歌曲。請先執行檢查，再試一次。"
+          }
+        }
+      }
+    },
+    "Sleeve couldn't read some of its saved lists, so they start empty. The damaged files are still in %@: %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Sleeve couldn't read some of its saved lists, so they start empty. The damaged files are still in %1$@: %2$@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleeve 無法讀取部分已儲存的清單，所以這些清單會從空白開始。損壞的檔案仍在 %1$@：%2$@。"
           }
         }
       }
@@ -2868,6 +3084,36 @@
       }
     },
     "Rejoin": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新合併"
+          }
+        }
+      }
+    },
+    "Rejoin ^[%lld song](inflect: true) as one album?": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要將 %lld 首歌重新合併成一張專輯嗎？"
+          }
+        }
+      }
+    },
+    "Rejoin…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新合併…"
+          }
+        }
+      }
+    },
+    "Rejoined": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -3333,6 +3579,16 @@
         }
       }
     },
+    "Show All Languages": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示所有語言"
+          }
+        }
+      }
+    },
     "Show changes for review first": {
       "localizations": {
         "zh-Hant": {
@@ -3433,12 +3689,12 @@
         }
       }
     },
-    "Some copies couldn't be matched, so album name and album artist stay as they are": {
+    "Some songs couldn't be matched or aren't sold in the store the names come from, so album name and album artist stay as they are": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "有些副本無法比對，所以專輯名稱和專輯藝人維持不變"
+            "value": "有些歌曲無法比對，或名稱來源的商店沒有販售，所以專輯名稱和專輯藝人維持不變"
           }
         }
       }
@@ -3473,12 +3729,12 @@
         }
       }
     },
-    "Songs that are in your library both as your own files and as Apple Music copies.": {
+    "Songs that are in your library both as your own files and as Apple Music copies. Deleting copies can't be undone.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "資料庫裡同時有你自己的檔案和 Apple Music 版本的歌。"
+            "value": "資料庫裡同時有你自己的檔案和 Apple Music 版本的歌。刪除後無法還原。"
           }
         }
       }
@@ -3579,12 +3835,32 @@
         }
       }
     },
+    "Stop after the album that's being written (⌘.). What's written stays and is in History.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寫完目前這張專輯後停止（⌘.）。已寫入的會保留，並列在「紀錄」中。"
+          }
+        }
+      }
+    },
     "Stop the current run to update.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "請先停止目前的執行再更新。"
+          }
+        }
+      }
+    },
+    "Stopped": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止"
           }
         }
       }
@@ -3635,26 +3911,6 @@
         }
       }
     },
-    "Taiwanese": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "中文"
-          }
-        }
-      }
-    },
-    "Taiwanese songs": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "中文歌曲"
-          }
-        }
-      }
-    },
     "Takes effect when Sleeve reopens.": {
       "localizations": {
         "zh-Hant": {
@@ -3675,12 +3931,32 @@
         }
       }
     },
+    "The album wasn't written, and Music didn't take this song's old name back. Restore the album from History.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這張專輯沒有寫入，而「音樂」也沒有恢復這首歌原本的名稱。請從「紀錄」還原這張專輯。"
+          }
+        }
+      }
+    },
     "The download for %@ isn't there.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "找不到 %@ 的下載檔案。"
+          }
+        }
+      }
+    },
+    "The download isn't signed by Sleeve's developer, so it wasn't installed.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載的檔案沒有 Sleeve 開發者的簽章，所以沒有安裝。"
           }
         }
       }
@@ -3701,12 +3977,12 @@
         }
       }
     },
-    "The first run checks every song in your sources and writes confident changes. The rest waits in Review → Pending review.": {
+    "The first run checks every song in your sources and writes confident changes. The rest waits in Review.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "第一次執行會檢查來源中的每首歌曲，並寫入有把握的變更。其餘會留在「確認」→「待確認」。"
+            "value": "第一次執行會檢查來源中的每首歌曲，並寫入有把握的變更。其餘會留在「確認」。"
           }
         }
       }
@@ -3731,12 +4007,22 @@
         }
       }
     },
-    "The language of Sleeve's own windows and menus. Song names come from the store chosen under Albums.": {
+    "The language of Sleeve's own windows and menus. Song names come from the store chosen under Sources.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sleeve 自己的視窗和選單使用的語言。歌曲名稱來自「專輯」中選擇的商店。"
+            "value": "Sleeve 自己的視窗和選單使用的語言。歌曲名稱來自「來源」中選擇的商店。"
+          }
+        }
+      }
+    },
+    "The last background check failed: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次背景檢查失敗：%@"
           }
         }
       }
@@ -3761,16 +4047,6 @@
         }
       }
     },
-    "The next run looks at every song again, not only new ones.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下次執行會重新檢查每首歌，不只新歌。"
-          }
-        }
-      }
-    },
     "The next run will look at every song again.": {
       "localizations": {
         "zh-Hant": {
@@ -3781,12 +4057,12 @@
         }
       }
     },
-    "The same album with names that differ a little, so Music shows each name as an album.": {
+    "The same album with names that differ a little, so Music shows each name as an album. You can undo a merge from History.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "同一張專輯的名稱有一點不同，所以 Music 把每個名稱各當成一張專輯。"
+            "value": "同一張專輯的名稱有一點不同，所以 Music 把每個名稱各當成一張專輯。合併後可以從「紀錄」還原。"
           }
         }
       }
@@ -3801,12 +4077,22 @@
         }
       }
     },
-    "The write stopped: %@": {
+    "The write was interrupted before this album was finished.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "寫入中斷：%@"
+            "value": "這張專輯還沒寫完，寫入就中斷了。"
+          }
+        }
+      }
+    },
+    "Their suggested names go back to Review, on your other Macs too.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議的名稱會回到「確認」，其他 Mac 上也是。"
           }
         }
       }
@@ -3831,12 +4117,12 @@
         }
       }
     },
-    "They're still in Pending review, marked Not written with the reason. Your backup is in History.": {
+    "They're still in Review, marked Not written with the reason. Your backup is in History.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "它們仍在待確認中，標示為未寫入並附上原因。備份在紀錄中。"
+            "value": "它們仍在「確認」中，標示為未寫入並附上原因。備份在「紀錄」中。"
           }
         }
       }
@@ -3851,12 +4137,32 @@
         }
       }
     },
+    "This song's names changed in Music since Sleeve checked it, so Sleeve left it alone. The next run checks it again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleeve 檢查之後，這首歌在「音樂」中的名稱有變動，所以 Sleeve 沒有更改它。下次執行會再檢查一次。"
+          }
+        }
+      }
+    },
     "Title": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "名稱"
+          }
+        }
+      }
+    },
+    "To review": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待確認"
           }
         }
       }
@@ -3907,16 +4213,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "美國"
-          }
-        }
-      }
-    },
-    "Uncertain changes always wait in Albums → Pending review.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不確定的變更一律留在「專輯 → 待確認」。"
           }
         }
       }
@@ -4213,6 +4509,16 @@
         }
       }
     },
+    "Write…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寫入…"
+          }
+        }
+      }
+    },
     "Writing": {
       "localizations": {
         "zh-Hant": {
@@ -4243,12 +4549,32 @@
         }
       }
     },
+    "Writing follows the Deck's Mode until you change it here. Uncertain changes always wait in Review.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在這裡更改之前，寫入方式會跟著唱盤的「模式」。不確定的變更一律留在「確認」。"
+          }
+        }
+      }
+    },
     "Writing new names": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "正在寫入新名稱"
+          }
+        }
+      }
+    },
+    "Written": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已寫入"
           }
         }
       }
@@ -4289,6 +4615,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你目前使用 %@。你的設定和待確認清單都會保留。"
+          }
+        }
+      }
+    },
+    "You stopped the write before this album.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在寫到這張專輯之前停止了寫入。"
           }
         }
       }
@@ -4415,6 +4751,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 張專輯沒有改用新名稱"
+          }
+        }
+      }
+    },
+    "^[%lld album](inflect: true) in other languages are waiting.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還有 %lld 張其他語言的專輯在等你確認。"
           }
         }
       }
@@ -4561,12 +4907,12 @@
         }
       }
     },
-    "^[%lld song](inflect: true) kept a temporary album name ending in “(Sleeve)”. Rename them in Music.": {
+    "^[%lld song](inflect: true) may still have a temporary album name ending in “(Sleeve)”. Sleeve puts the names back on the next run.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "有 %lld 首歌的專輯名稱仍以「(Sleeve)」結尾，請在「音樂」中改回來。"
+            "value": "可能還有 %lld 首歌的專輯名稱以「(Sleeve)」結尾。Sleeve 會在下次執行時改回來。"
           }
         }
       }
@@ -4637,6 +4983,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "還有 %lld 首歌"
+          }
+        }
+      }
+    },
+    "Another song of this album couldn't be written, so the whole album keeps its old names.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這張專輯有另一首歌無法寫入，所以整張專輯維持原本的名稱。"
           }
         }
       }

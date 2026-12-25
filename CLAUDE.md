@@ -17,6 +17,8 @@ xcodegen                                    # regenerate Sleeve.xcodeproj after 
 open Sleeve.xcodeproj                        # build and run the Sleeve scheme
 xcodebuild -project Sleeve.xcodeproj -scheme Sleeve -configuration Debug -derivedDataPath build build
 
+xcodebuild -project Sleeve.xcodeproj -scheme Sleeve -derivedDataPath build test  # app tests (made-up Music, temp folders)
+
 cd SleeveCore && swift test                  # core tests (no app, no Music needed)
 cd SleeveCore && swift test --filter PlannerTests/testName   # one test
 cd SleeveCore && SLEEVE_LIVE=1 swift test --filter LiveTests  # hits the real iTunes API
@@ -41,9 +43,11 @@ Two parts: `SleeveCore/`, a SwiftPM library with all matching logic that builds 
 - `SharedMemory`: user decisions (dismissed, kept, artist choices) synced across Macs through iCloud Drive (`ReTag/memory.json`). Keyed by names only, because Music persistent IDs differ per Mac.
 
 **Sleeve app:**
-- `Engine`: the app's state and work: runs, review queue, kept/missed/seen lists, history and backups (Restore), library watcher, schedule, split albums, artists, undo. Persists JSON to `~/Library/Application Support/Sleeve/` (plus `History/` and `sleeve.log`).
-- `MusicBridge`: all Music access. Writes and playlist reads go through JXA via `osascript`; album IDs and covers come from `iTunesLibrary` (cheaper, prefer it for reads).
-- `ContentView` (Deck, Albums/Review, Split albums, History), `SettingsView`, `Onboarding`, `Theme` (8 themes, `Font.app(...)` text scaling), `Updater` (reads the GitHub releases Atom feed, not the API, which is rate-limited; downloads the dmg and swaps itself in place).
+- `Engine` (`Engine.swift`, `Engine+Writing`, `Engine+Artists`, `EngineTypes`): the app's state and work: runs, review queue, kept/missed/seen lists, history and backups (Restore), library watcher, schedule, split albums, artists, undo. Persists JSON to `~/Library/Application Support/Sleeve/` (plus `History/` and `sleeve.log`).
+  `Engine(paths:music:catalog:)` takes a `Paths`, a `MusicLibrary` and a `Catalog`, so `SleeveTests` can pass fakes.
+  A `Backup` with `open` set is a write still in progress; the next run or launch settles it. A list that can't be read is set aside as `<name>.broken-<date>`, never overwritten.
+- `MusicBridge`: all Music access, behind the `MusicLibrary` protocol. `writeJS` checks a whole album first, writes it, reads it back and rolls it back on a failure. Writes and playlist reads go through JXA via `osascript`; album IDs and covers come from `iTunesLibrary` (cheaper, prefer it for reads).
+- `ContentView` (window, sidebar, bars), `DeckView`, `ReviewView`, `ArtistsView`, `SplitsView`, `HistoryView`, `SettingsView`, `Onboarding`, `Theme` (8 themes, `Font.app(...)` text scaling), `Updater` (reads the GitHub releases Atom feed, not the API, which is rate-limited; downloads the dmg, checks its Ed25519 `.sig` when `SLEEVE_UPDATE_KEY` is set, and swaps itself in place).
 
 **Demo mode:** a Debug build launched with `-SleeveDemo` uses bundle id `local.retag.demo`, its own data folder `~/Library/Application Support/Sleeve Demo`, and never touches Music. `scripts/demo.py` fills that folder from the real catalog and opens it. Use it to test UI without touching the real library or a running Sleeve.
 
@@ -69,4 +73,4 @@ macOS ignores `.dynamicTypeSize`; use `Font.app(...)`. In sidebar `List` rows, s
 ## Commits and releases
 
 - Conventional Commits (`feat:`, `fix:`, `build:` …), subject under 50 chars, body lines under 72. No Claude co-author trailer. Author email must be `popshia@icloud.com`.
-- Releasing: set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, run `xcodegen`, write `release-notes/<version>.md` (one `- ` line per change under `## What's new`, written for users, not about the code; shown in the update prompt and Settings → About), commit, then run `scripts/release.sh`. It needs a clean tree and a new tag, builds the Release dmg, pushes, creates the GitHub release, and updates `Casks/sleeve.rb` in `popshia/homebrew-tap` (`cask_renames.json` there maps the old `retag` cask) through `gh api`. Every release ships a dmg and a cask update.
+- Releasing: set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, run `xcodegen`, write `release-notes/<version>.md` (one `- ` line per change under `## What's new`, written for users, not about the code; shown in the update prompt and Settings → About), commit, then run `scripts/release.sh`. It needs a clean tree and a new tag, builds the Release dmg, pushes, creates the GitHub release, and updates `Casks/sleeve.rb` in `popshia/homebrew-tap` (`cask_renames.json` there maps the old `retag` cask) through `gh api`. Every release ships a dmg and a cask update. With a signing key (`swift scripts/signing.swift keygen`, private half in `~/.config/sleeve/update-key`) it also uploads `.sig` files.

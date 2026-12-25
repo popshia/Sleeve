@@ -4,11 +4,17 @@ import SwiftUI
 /// The colors come from the theme chosen in Settings → General.
 enum Theme {
     static var accent: Color { AppTheme.current.accent }
+    static var accentText: Color { AppTheme.current.accentText }
     static var jp: Color { AppTheme.current.jp }
     static var tw: Color { AppTheme.current.tw }
     /// English badges: one neutral grey in every theme, apart from the JP and TW colors.
     static let en = Color(white: 0.42)
     static var backdrop: Color { AppTheme.current.backdrop }
+    // status badges, dark enough for their white text (4.5:1)
+    static let good = Color(red: 0.14, green: 0.52, blue: 0.26)
+    static let neutral = Color(red: 0.46, green: 0.46, blue: 0.48)
+    static let bad = Color(red: 0.83, green: 0.24, blue: 0.22)
+    static let amber = Color(red: 0.61, green: 0.42, blue: 0)
     static let vinyl = Color(white: 0.07)
     /// Red for text: system red reads about 3:1 on the dark background, this lighter red about 4.5:1.
     static let alert = Color(red: 1, green: 0.55, blue: 0.5)
@@ -17,13 +23,26 @@ enum Theme {
     static let mark = Color(red: 1, green: 0.84, blue: 0.35)
 }
 
+/// The chosen theme and text size. Views read their colors and fonts through it, so a change redraws them where they
+/// are, with their scroll position and selection.
+@Observable
+final class Appearance {
+    static let shared = Appearance()
+    var theme = AppTheme(rawValue: UserDefaults.standard.string(forKey: AppTheme.key) ?? "") ?? .classic {
+        didSet { UserDefaults.standard.set(theme.rawValue, forKey: AppTheme.key) }
+    }
+    var textSize = TextSize(rawValue: UserDefaults.standard.string(forKey: TextSize.key) ?? "") ?? .standard {
+        didSet { UserDefaults.standard.set(textSize.rawValue, forKey: TextSize.key) }
+    }
+}
+
 /// A color theme, checked with scripts/palette.py: white text on the accent and on both badges has a contrast of
-/// at least 3.5:1, and Japanese and Taiwanese stay apart in normal vision and with red-green color blindness.
+/// at least 4.5:1, and Japanese and Taiwanese stay apart in normal vision and with red-green color blindness.
 /// Coral sits close to red, so destructive buttons aren't filled red next to the accent.
 enum AppTheme: String, CaseIterable, Identifiable {
     case classic, midnight, lagoon, ember, forest, sakura, cobalt, graphite
     static let key = "theme"
-    static var current: AppTheme { AppTheme(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .classic }
+    static var current: AppTheme { Appearance.shared.theme }
     var id: String { rawValue }
 
     var name: LocalizedStringKey {
@@ -41,38 +60,51 @@ enum AppTheme: String, CaseIterable, Identifiable {
 
     var accent: Color {
         switch self {
-        case .midnight: Color(red: 0.55, green: 0.36, blue: 0.95)  // violet
-        case .lagoon: Color(red: 0.04, green: 0.53, blue: 0.48)    // teal
-        case .classic: Color(red: 0.88, green: 0.37, blue: 0.27)   // needle-tip coral
-        case .ember: Color(red: 0.78, green: 0.42, blue: 0.04)     // amber
+        case .midnight: Color(red: 0.53, green: 0.34, blue: 0.91)  // violet
+        case .lagoon: Color(red: 0.04, green: 0.51, blue: 0.47)    // teal
+        case .classic: Color(red: 0.77, green: 0.32, blue: 0.23)   // needle-tip coral
+        case .ember: Color(red: 0.69, green: 0.37, blue: 0.04)     // amber
         case .forest: Color(red: 0.16, green: 0.52, blue: 0.30)    // green
-        case .sakura: Color(red: 0.84, green: 0.29, blue: 0.52)    // cherry-blossom pink
+        case .sakura: Color(red: 0.78, green: 0.27, blue: 0.48)    // cherry-blossom pink
         case .cobalt: Color(red: 0.18, green: 0.40, blue: 0.86)    // blue
-        case .graphite: Color(red: 0.48, green: 0.50, blue: 0.56)  // grey, light enough that on and off toggles differ
+        case .graphite: Color(red: 0.44, green: 0.46, blue: 0.52)  // grey, light enough that on and off toggles differ
         }
     }
     var jp: Color {
         switch self {
-        case .midnight: Color(red: 0.88, green: 0.27, blue: 0.44)
-        case .lagoon: Color(red: 0.88, green: 0.30, blue: 0.28)
+        case .midnight: Color(red: 0.81, green: 0.25, blue: 0.41)
+        case .lagoon: Color(red: 0.81, green: 0.27, blue: 0.26)
         case .classic: Color(red: 0.82, green: 0.22, blue: 0.50)
         case .ember: Color(red: 0.80, green: 0.20, blue: 0.36)
         case .forest: Color(red: 0.78, green: 0.22, blue: 0.60)
-        case .sakura: Color(red: 0.85, green: 0.30, blue: 0.18)
-        case .cobalt: Color(red: 0.80, green: 0.33, blue: 0.05)
-        case .graphite: Color(red: 0.85, green: 0.30, blue: 0.20)
+        case .sakura: Color(red: 0.81, green: 0.28, blue: 0.17)
+        case .cobalt: Color(red: 0.77, green: 0.32, blue: 0.05)
+        case .graphite: Color(red: 0.81, green: 0.28, blue: 0.19)
         }
     }
     var tw: Color {
         switch self {
-        case .midnight: Color(red: 0.05, green: 0.55, blue: 0.80)
-        case .lagoon: Color(red: 0.28, green: 0.44, blue: 0.94)
-        case .classic: Color(red: 0.20, green: 0.46, blue: 0.90)
+        case .midnight: Color(red: 0.04, green: 0.49, blue: 0.71)
+        case .lagoon: Color(red: 0.27, green: 0.42, blue: 0.91)
+        case .classic: Color(red: 0.19, green: 0.44, blue: 0.87)
         case .ember: Color(red: 0.16, green: 0.45, blue: 0.82)
         case .forest: Color(red: 0.12, green: 0.45, blue: 0.85)
-        case .sakura: Color(red: 0.12, green: 0.50, blue: 0.78)
-        case .cobalt: Color(red: 0.02, green: 0.52, blue: 0.56)
-        case .graphite: Color(red: 0.15, green: 0.47, blue: 0.86)
+        case .sakura: Color(red: 0.12, green: 0.48, blue: 0.75)
+        case .cobalt: Color(red: 0.02, green: 0.51, blue: 0.55)
+        case .graphite: Color(red: 0.15, green: 0.46, blue: 0.84)
+        }
+    }
+    /// The accent as text or a thin line on the dark background, where the accent itself reads too dark.
+    var accentText: Color {
+        switch self {
+        case .classic: Color(red: 0.89, green: 0.43, blue: 0.34)
+        case .midnight: Color(red: 0.63, green: 0.48, blue: 0.96)
+        case .lagoon: Color(red: 0.23, green: 0.62, blue: 0.58)
+        case .ember: Color(red: 0.81, green: 0.49, blue: 0.16)
+        case .forest: Color(red: 0.34, green: 0.62, blue: 0.45)
+        case .sakura: Color(red: 0.87, green: 0.41, blue: 0.60)
+        case .cobalt: Color(red: 0.39, green: 0.56, blue: 0.90)
+        case .graphite: Color(red: 0.55, green: 0.56, blue: 0.62)
         }
     }
     /// The top of the window background, under the artwork glow.
@@ -96,7 +128,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
 enum TextSize: String, CaseIterable, Identifiable {
     case small, standard, larger
     static let key = "textSize"
-    static var current: TextSize { TextSize(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .standard }
+    static var current: TextSize { Appearance.shared.textSize }
     var id: String { rawValue }
     var name: LocalizedStringKey {
         switch self {
@@ -178,7 +210,7 @@ struct ThemePreview: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(theme.name))
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     func chip(_ text: String, _ color: Color) -> some View {
@@ -367,6 +399,7 @@ struct DeckRecord: View {
     var playing: Bool
     var size: CGFloat  // cover side
     @State private var armDown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let lead: CGFloat = 0.03         // room for the tilted cover's corners, which reach past its frame
     static let widthRatio: CGFloat = 2.05 + lead  // total width ÷ cover side, for layout
@@ -388,10 +421,10 @@ struct DeckRecord: View {
             .overlay(RoundedRectangle(cornerRadius: u * 0.012).stroke(.white.opacity(0.12), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.4), radius: u * 0.035, y: u * 0.015)
             .rotationEffect(.degrees(-3))  // a sleeve set down by hand, not squared up
-            TimelineView(.animation(paused: !playing)) { ctx in
+            TimelineView(.animation(paused: !playing || reduceMotion)) { ctx in
                 RecordDisc(artwork: nil, size: disc, label: label)
                     // 33⅓ rpm = one turn every 1.8 s
-                    .rotationEffect(.degrees(playing ? ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.8) * 200 : 0))
+                    .rotationEffect(.degrees(playing && !reduceMotion ? ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.8) * 200 : 0))
             }
             .frame(width: disc, height: disc)
             .shadow(color: .black.opacity(0.5), radius: u * 0.03, x: -u * 0.01, y: u * 0.015)
@@ -407,7 +440,7 @@ struct DeckRecord: View {
         }
         .padding(.leading, u * Self.lead)
         .frame(width: u * Self.widthRatio, height: u * Self.heightRatio, alignment: .topLeading)
-        .onChange(of: playing, initial: true) { _, on in withAnimation(.spring(duration: 1.1, bounce: 0.15)) { armDown = on } }
+        .onChange(of: playing, initial: true) { _, on in withAnimation(reduceMotion ? nil : .spring(duration: 1.1, bounce: 0.15)) { armDown = on } }
         .accessibilityHidden(true)
     }
 }

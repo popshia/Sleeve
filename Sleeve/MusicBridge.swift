@@ -1,10 +1,43 @@
-import Foundation
+import AppKit
 import iTunesLibrary
 import SleeveCore
 
+/// One album's part of a write: all of its songs get their new names, or none does.
+struct AlbumWrite: Encodable, Sendable {
+    struct Song: Encodable, Sendable {
+        var id: String
+        var expect: [String: String]  // the names it should have now; anything else means it was edited meanwhile
+        var write: [String: String]
+    }
+    var songs: [Song]
+    var whole = true  // false: a song that's gone from Music doesn't hold back the others (Restore)
+}
+
+/// What the engine needs from Music, so tests can stand in for it.
+protocol MusicLibrary: Sendable {
+    var isOpen: Bool { get }
+    /// Tracks of these playlists/folders (deduplicated), or of the whole library when nil, and the names Music no longer has.
+    func read(_ playlists: [String]?) async throws -> (tracks: [LocalTrack], missing: [String])
+    func ids(_ playlists: [String]?) async throws -> [String]
+    func writable(_ ids: [String]) async throws -> Set<String>
+    func selection() async throws -> (tracks: [LocalTrack], playlists: [String])
+    func albumIDs() async throws -> [String: String]
+    func covers(_ tracks: [LocalTrack], in dir: URL) async -> [AlbumKey: String]
+    func write(_ albums: [AlbumWrite], playlists: [String], stopFile: URL,
+               progress: @escaping @Sendable (Int, String) async -> Void) async throws -> [String: String]
+    func rejoin(_ ids: [String]) async throws -> Set<String>
+    func delete(_ ids: [String]) async throws -> (gone: Set<String>, failed: [String: String])
+}
+
+extension MusicLibrary {
+    func tracks(_ playlists: [String]?) async throws -> [LocalTrack] { try await read(playlists).tracks }
+}
+
 /// Talks to Music.app through JavaScript for Automation, run by /usr/bin/osascript off the main thread.
 /// macOS asks the user once to allow Sleeve to control Music.
-enum MusicBridge {
+struct MusicBridge: MusicLibrary {
+    var isOpen: Bool { NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == "com.apple.Music" } }
+
     struct PlaylistInfo: Codable, Hashable, Identifiable {
         var name: String
         var kind: String     // userPlaylist, subscriptionPlaylist, folderPlaylist
@@ -15,10 +48,12 @@ enum MusicBridge {
 
     enum BridgeError: LocalizedError {
         case script(String)
+        case noAnswer       // the script was stopped after waiting too long
         case notAuthorized  // macOS Privacy & Security → Automation has Music turned off for Sleeve
         var errorDescription: String? {
             switch self {
             case .script(let s): "Music.app: \(s)"
+            case .noAnswer: String(localized: "Music stopped answering. Open Music and check that it isn't showing a message, then try again.")
             case .notAuthorized: String(localized: "Sleeve isn't allowed to control Music. Turn on Music under Sleeve in System Settings → Privacy & Security → Automation.")
             }
         }
@@ -42,7 +77,14 @@ enum MusicBridge {
       const out = [], seen = new Set();
       for (const src of srcs) {
         const t = src.tracks, cols = {};
-        F.forEach(f => cols[f] = t[f]());
+        // one call a column: if the library changes in between, names would land on the wrong songs, so read again
+        for (let tries = 1; ; tries++) {
+          F.forEach(f => cols[f] = t[f]());
+          const now = t.persistentID();
+          if (now.length === cols.persistentID.length && now.every((x, i) => x === cols.persistentID[i])) break;
+          if (tries === 4) throw new Error("the library kept changing while Sleeve read it");
+          delay(1);
+        }
         let cloud = []; try { cloud = t.cloudStatus(); } catch (e) {}  // fails without iCloud Music Library
         for (let i = 0; i < cols.persistentID.length; i++) {
           if (seen.has(cols.persistentID[i])) continue;
@@ -96,12 +138,7 @@ enum MusicBridge {
         for (const p of others) { try { const f = p.tracks.whose({persistentID: pid})(); if (f.length) { foundIn[pid] = p.name(); return f; } } catch (e) {} }
         return [];
       };
-      const res = {};
-      const progress = argv[1];  // "<songs done> <current ID>", read by Sleeve to show where the write is
-      let n = 0;
-      for (const pid in plan.writes) {
-        if (progress) $(n + " " + pid).writeToFileAtomicallyEncodingError(progress, true, $.NSUTF8StringEncoding, null);
-        n++;
+      const hitsFor = pid => {
         let hits = [];
         scopes.forEach((s, k) => {
           for (const db of index[k].get(pid) || []) {
@@ -110,16 +147,57 @@ enum MusicBridge {
             if (tr.persistentID() === pid) hits.push(tr); else hits = hits.concat(s.tracks.whose({persistentID: pid})());
           }
         });
-        if (!hits.length) hits = elsewhere(pid);
-        if (!hits.length) { res[pid] = "not found"; continue; }
-        try {
-          const w = plan.writes[pid];
-          for (const tr of hits) for (const f in w) tr[f] = w[f];
-          // read back here, song by song, instead of reading the whole library again afterwards
-          const stuck = hits.every(tr => Object.keys(w).every(f => tr[f]() === w[f]));
-          res[pid] = !stuck ? "unchanged" : foundIn[pid] ? "ok@" + foundIn[pid] : "ok";
-        } catch (e) { res[pid] = "error: " + e.message; }
-        if (n % 20 === 0) delay(0.05);  // a breath every 20 songs, so Music can answer clicks and sync between writes
+        return hits.length ? hits : elsewhere(pid);
+      };
+      const res = {};
+      const progress = argv[1];  // "<songs done> <current ID>", read by Sleeve to show where the write is
+      const stopped = () => $.NSFileManager.defaultManager.fileExistsAtPath(argv[2]);
+      const report = (n, pid) => $(n + " " + pid).writeToFileAtomicallyEncodingError(progress, true, $.NSUTF8StringEncoding, null);
+      let n = 0;
+      for (const album of plan.albums) {
+        if (stopped()) { album.songs.forEach(s => res[s.id] = "stopped"); continue; }  // only between albums
+        // look at the whole album before touching any of it: every song there, under the names Sleeve expects
+        let songs = album.songs.map((s, i) => {
+          report(n, s.id);
+          try {
+            const hits = hitsFor(s.id);
+            const now = hits.map(tr => { const v = {}; for (const f in s.write) v[f] = tr[f]() ?? ""; return v; });
+            // a copy in a playlist can lag behind: one copy under a known name is enough
+            const edited = !now.some(v => Object.keys(s.write).every(f => v[f] === s.expect[f] || v[f] === s.write[f]));
+            return {s, hits, now, why: !hits.length ? "not found" : edited ? "changed" : null};
+          } catch (e) { return {s, hits: [], now: [], why: "error: " + e.message}; }
+        });
+        if (!album.whole) {
+          songs.filter(x => x.why).forEach(x => res[x.s.id] = x.why);
+          songs = songs.filter(x => !x.why);
+        } else if (songs.some(x => x.why)) {
+          songs.forEach(x => res[x.s.id] = x.why || "held");
+          n += album.songs.length;
+          continue;
+        }
+        const written = [];  // what to put back if a later song of the album fails
+        let failed = false;
+        songs.forEach((x, i) => {
+          if (failed) return;
+          const {s, hits, now} = x, w = s.write;
+          report(n + i, s.id);
+          try {
+            hits.forEach((tr, k) => { for (const f in w) if (now[k][f] !== w[f]) { written.push([tr, f, now[k][f]]); tr[f] = w[f]; } });
+            // read back here, song by song, instead of reading the whole library again afterwards
+            const stuck = hits.every(tr => Object.keys(w).every(f => tr[f]() === w[f]));
+            res[s.id] = !stuck ? "unchanged" : foundIn[s.id] ? "ok@" + foundIn[s.id] : "ok";
+          } catch (e) { res[s.id] = "error: " + e.message; }
+          failed = album.whole && !res[s.id].startsWith("ok");
+          if ((n + i) % 20 === 19) delay(0.05);  // a breath every 20 songs, so Music can answer clicks and sync between writes
+        });
+        n += album.songs.length;
+        if (!failed) continue;
+        written.reverse().forEach(([tr, f, v]) => { try { tr[f] = v; } catch (e) {} });
+        for (const {s, hits, now} of songs) {
+          let back = false;
+          try { back = hits.every((tr, k) => Object.keys(s.write).every(f => tr[f]() === now[k][f])); } catch (e) {}
+          if (!back) res[s.id] = "stuck"; else if (!res[s.id] || res[s.id].startsWith("ok")) res[s.id] = "held";
+        }
       }
       return JSON.stringify(res);
     }
@@ -148,7 +226,6 @@ enum MusicBridge {
     }
     """
 
-    // what you drag out of Music is selected there, so a drop reads the selection (the drag itself only carries Music's own IDs)
     /// Removes songs from the library (and so from every playlist). Music only deletes a song asked for by its
     /// own kind (file track, shared track, URL track): a plain "track" gets an answer but stays. Each song is
     /// looked up again afterwards, so "ok" means it is really gone.
@@ -170,10 +247,9 @@ enum MusicBridge {
     }
     """
 
-    /// Deletes songs from the library. Returns the IDs that are gone and, for the rest, what Music said.
     /// Song ID -> the album Music files it under, from Music's own library database (read-only, Music isn't asked).
     /// Songs with the same names can sit under two of these, and Music then shows the album twice.
-    static func albumIDs() async throws -> [String: String] {
+    func albumIDs() async throws -> [String: String] {
         if Demo.on { return [:] }
         return try await Task.detached(priority: .userInitiated) {
             let lib = try ITLibrary(apiVersion: "1.1")
@@ -187,12 +263,11 @@ enum MusicBridge {
 
     /// Each album's own cover from Music's library database, saved as a file the Deck can show. Albums whose songs
     /// have no artwork are left out.
-    static func covers(_ tracks: [LocalTrack]) async -> [AlbumKey: String] {
+    func covers(_ tracks: [LocalTrack], in dir: URL) async -> [AlbumKey: String] {
         if Demo.on { return [:] }
         let albumOf = Dictionary(tracks.map { ($0.persistentID, $0.albumKey) }, uniquingKeysWith: { a, _ in a })
         return await Task.detached(priority: .userInitiated) {
             guard let lib = try? ITLibrary(apiVersion: "1.1") else { return [:] }
-            let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Covers")
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             var out: [AlbumKey: String] = [:]
             for item in lib.allMediaItems where item.hasArtworkAvailable {
@@ -205,11 +280,14 @@ enum MusicBridge {
         }.value
     }
 
-    /// Renames the album of these songs for a moment and back, so Music files them again by their names. Returns how
-    /// many have their own album name again: the others still end in " (Sleeve)".
-    static func rejoin(_ ids: [String]) async throws -> Int {
+    /// Added to an album's name for a moment by a rejoin.
+    static let rejoinSuffix = " (Sleeve)"
+
+    /// Renames the album of these songs for a moment and back, so Music files them again by their names. Returns the
+    /// songs that didn't get their own album name back.
+    func rejoin(_ ids: [String]) async throws -> Set<String> {
         let arg = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
-        return try JSONDecoder().decode(Int.self, from: try await osa(rejoinJS, [arg]))
+        return Set(try JSONDecoder().decode([String].self, from: try await Self.osa(Self.rejoinJS, [arg], limit: nil)))
     }
 
     static let rejoinJS = """
@@ -219,18 +297,20 @@ enum MusicBridge {
       const db = lib.tracks.id(), ts = [];
       lib.tracks.persistentID().forEach((p, i) => { if (want.has(p)) ts.push(lib.tracks.byId(db[i])); });
       const names = ts.map(t => t.album());
-      try { ts.forEach((t, i) => t.album = names[i] + " (Sleeve)"); delay(1); }
+      try { ts.forEach((t, i) => t.album = names[i] + "\(rejoinSuffix)"); delay(1); }
       finally { ts.forEach((t, i) => { try { t.album = names[i]; } catch (e) {} }); }  // always put the names back
-      return JSON.stringify(ts.filter((t, i) => t.album() === names[i]).length);
+      return JSON.stringify(ts.filter((t, i) => t.album() !== names[i]).map(t => t.persistentID()));
     }
     """
 
-    static func delete(_ ids: [String]) async throws -> (gone: Set<String>, failed: [String: String]) {
+    /// Deletes songs from the library. Returns the IDs that are gone and, for the rest, what Music said.
+    func delete(_ ids: [String]) async throws -> (gone: Set<String>, failed: [String: String]) {
         let arg = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
-        let res = try JSONDecoder().decode([String: String].self, from: try await osa(deleteJS, [arg]))
+        let res = try JSONDecoder().decode([String: String].self, from: try await Self.osa(Self.deleteJS, [arg], limit: nil))
         return (Set(res.filter { $0.value == "ok" }.keys), res.filter { $0.value != "ok" })
     }
 
+    // what you drag out of Music is selected there, so a drop reads the selection (the drag itself only carries Music's own IDs):
     // the selected songs in full, wherever they were selected: songs in a playlist like Favourite Songs needn't be in the library
     static let selectionJS = """
     function run(){
@@ -249,12 +329,12 @@ enum MusicBridge {
     }
     """
 
-    static func osa(_ script: String, _ args: [String]) async throws -> Data {
+    /// `limit`: seconds until a script that hasn't answered is stopped. A write has its own watch instead.
+    static func osa(_ script: String, _ args: [String], process p: Process = Process(), limit: TimeInterval? = 900) async throws -> Data {
         // every read and write of Music comes through here
         if Demo.on { throw BridgeError.script(String(localized: "This is the demo copy: it doesn't read or change Music.")) }
         return try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
-                let p = Process()
                 p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
                 p.arguments = ["-l", "JavaScript", "-e", script] + args
                 let out = Pipe(), err = Pipe()
@@ -262,10 +342,13 @@ enum MusicBridge {
                 p.standardError = err
                 do {
                     try p.run()
+                    if let limit { DispatchQueue.global().asyncAfter(deadline: .now() + limit) { if p.isRunning { p.terminate() } } }
                     let data = out.fileHandleForReading.readDataToEndOfFile()
                     let errData = err.fileHandleForReading.readDataToEndOfFile()
                     p.waitUntilExit()
-                    if p.terminationStatus != 0 {
+                    if p.terminationReason == .uncaughtSignal {
+                        cont.resume(throwing: BridgeError.noAnswer)
+                    } else if p.terminationStatus != 0 {
                         let message = String(decoding: errData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
                         cont.resume(throwing: message.contains("-1743") ? BridgeError.notAuthorized : BridgeError.script(message))
                     } else {
@@ -278,32 +361,28 @@ enum MusicBridge {
         }
     }
 
-    /// Tracks of these playlists/folders (deduplicated), or of the whole library when nil,
-    /// and the names Music no longer has.
-    static func read(_ playlists: [String]?) async throws -> (tracks: [LocalTrack], missing: [String]) {
+    func read(_ playlists: [String]?) async throws -> (tracks: [LocalTrack], missing: [String]) {
         struct Read: Decodable { var tracks: [LocalTrack]; var missing: [String] }
         let arg = String(decoding: try JSONEncoder().encode(playlists), as: UTF8.self)
-        let r = try JSONDecoder().decode(Read.self, from: try await osa(readJS, [arg]))
+        let r = try JSONDecoder().decode(Read.self, from: try await Self.osa(Self.readJS, [arg]))
         return (r.tracks, r.missing)
     }
 
-    static func tracks(_ playlists: [String]?) async throws -> [LocalTrack] { try await read(playlists).tracks }
-
     /// Persistent IDs only, of these playlists/folders or of the whole library when nil.
-    static func ids(_ playlists: [String]?) async throws -> [String] {
+    func ids(_ playlists: [String]?) async throws -> [String] {
         let arg = String(decoding: try JSONEncoder().encode(playlists), as: UTF8.self)
-        return try JSONDecoder().decode([String].self, from: try await osa(idsJS, [arg]))
+        return try JSONDecoder().decode([String].self, from: try await Self.osa(Self.idsJS, [arg]))
     }
 
-    static func writable(_ ids: [String]) async throws -> Set<String> {
+    func writable(_ ids: [String]) async throws -> Set<String> {
         let arg = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
-        return Set(try JSONDecoder().decode([String].self, from: try await osa(writableJS, [arg])))
+        return Set(try JSONDecoder().decode([String].self, from: try await Self.osa(Self.writableJS, [arg])))
     }
 
     /// The songs selected in Music (an album selects all of its songs) and the playlists they were selected in.
-    static func selection() async throws -> (tracks: [LocalTrack], playlists: [String]) {
+    func selection() async throws -> (tracks: [LocalTrack], playlists: [String]) {
         struct Picked: Decodable { var tracks: [LocalTrack]; var playlists: [String] }
-        let p = try JSONDecoder().decode(Picked.self, from: try await osa(selectionJS, []))
+        let p = try JSONDecoder().decode(Picked.self, from: try await Self.osa(Self.selectionJS, []))
         return (p.tracks, p.playlists)
     }
 
@@ -316,33 +395,38 @@ enum MusicBridge {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// persistentID -> "ok" ("ok@<playlist>" when it was found outside the library and these playlists), "unchanged"
-    /// when Music still shows the old names, "not found" or an error. Every copy with that ID in the library or the
-    /// playlists is written and read back.
-    static func write(_ writes: [String: [Field: String]], playlists: [String],
-                      progress: (@Sendable (Int, String) async -> Void)? = nil) async throws -> [String: String] {
-        struct Plan: Encodable { var playlists: [String]; var writes: [String: [String: String]] }
-        let plan = Plan(playlists: playlists, writes: writes.mapValues { w in
-            Dictionary(uniqueKeysWithValues: w.map { ($0.key.rawValue, $0.value) })
-        })
+    /// Seconds without progress after which a write counts as stuck.
+    static let stall: TimeInterval = 300
+
+    /// Writes album by album. Song ID -> "ok" ("ok@<playlist>" when it was found outside the library and these
+    /// playlists), "unchanged" when Music still shows the old names, "not found", "changed" when its names aren't the
+    /// expected ones any more, "held" when another song kept its album from being written, "stopped", "stuck" when an old
+    /// name couldn't be put back, or an error. Every copy with that ID in the library or the playlists is written and
+    /// read back. A file at `stopFile` ends the write after the album it is on.
+    func write(_ albums: [AlbumWrite], playlists: [String], stopFile: URL,
+               progress: @escaping @Sendable (Int, String) async -> Void) async throws -> [String: String] {
+        struct Plan: Encodable { var playlists: [String]; var albums: [AlbumWrite] }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("sleeve-\(UUID().uuidString).json")
-        try JSONEncoder().encode(plan).write(to: file)
+        try JSONEncoder().encode(Plan(playlists: playlists, albums: albums)).write(to: file)
         let progressFile = file.deletingPathExtension().appendingPathExtension("progress")
+        let script = Process()
         // the script writes its place to a file; reading it a few times a second costs nothing next to the write
         let poll = Task.detached {
+            var last = "", since = Date()
             while !Task.isCancelled {
-                if let progress, let line = try? String(contentsOf: progressFile, encoding: .utf8),
-                   case let parts = line.split(separator: " "), parts.count == 2, let n = Int(parts[0]) {
-                    await progress(n, String(parts[1]))
+                if let line = try? String(contentsOf: progressFile, encoding: .utf8), line != last {
+                    last = line; since = Date()
+                    let parts = line.split(separator: " ")
+                    if parts.count == 2, let n = Int(parts[0]) { await progress(n, String(parts[1])) }
                 }
+                if Date().timeIntervalSince(since) > Self.stall, script.isRunning { script.terminate() }
                 try? await Task.sleep(for: .milliseconds(200))
             }
         }
         defer {
             poll.cancel()
-            try? FileManager.default.removeItem(at: file)
-            try? FileManager.default.removeItem(at: progressFile)
+            for f in [file, progressFile, stopFile] { try? FileManager.default.removeItem(at: f) }
         }
-        return try JSONDecoder().decode([String: String].self, from: try await osa(writeJS, [file.path, progressFile.path]))
+        return try JSONDecoder().decode([String: String].self, from: try await Self.osa(Self.writeJS, [file.path, progressFile.path, stopFile.path], process: script, limit: nil))
     }
 }

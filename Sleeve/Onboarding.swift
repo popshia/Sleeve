@@ -9,7 +9,7 @@ import SwiftUI
 /// Whether macOS lets Sleeve send Apple events to Music (Privacy & Security → Automation).
 /// The osascript processes Sleeve starts count as Sleeve, so this is the same permission runs need.
 enum MusicAccess {
-    enum State { case granted, denied, notAsked }
+    enum State { case granted, denied, notAsked, closed }  // closed: Music isn't open, so macOS can't say
     static let bundleID = "com.apple.Music"
 
     /// With `ask`, macOS shows its prompt if it hasn't been answered yet. Music must be running for an answer.
@@ -22,10 +22,11 @@ enum MusicAccess {
                 case noErr: return .granted
                 case OSStatus(errAEEventNotPermitted): return .denied
                 case OSStatus(procNotFound) where ask: try? await Task.sleep(for: .milliseconds(500))
+                case OSStatus(procNotFound): return .closed
                 default: return .notAsked
                 }
             }
-            return .notAsked
+            return .closed
         }.value
     }
 
@@ -137,7 +138,7 @@ extension NameSource {
     var detail: String {
         switch self {
         case .taiwan: String(localized: "Japanese songs get the Taiwan store's names too. Albums the Taiwan store doesn't sell get the Japan store's names. English songs get the US store's names.")
-        case .own: String(localized: "Japanese songs get the Japan store's names, Taiwanese songs the Taiwan store's, English songs the US store's.")
+        case .own: String(localized: "Japanese songs get the Japan store's names, Chinese songs the Taiwan store's, English songs the US store's.")
         }
     }
 }
@@ -185,7 +186,7 @@ enum SetupStep: Int, CaseIterable {
 
 /// First-launch setup, shown in the main window until it's finished. Settings → Advanced can start it again.
 struct OnboardingView: View {
-    @EnvironmentObject var engine: Engine
+    @Environment(Engine.self) private var engine
     @AppStorage(Pref.onboardingStep) private var stepRaw = 0
     @AppStorage(Pref.onboarded) private var onboarded = false
     @AppStorage("lastPane") private var lastPane = Pane.overview
@@ -280,7 +281,7 @@ struct OnboardingView: View {
                 Button("Not Now") { finish(run: false) }.glassButton().controlSize(.large)
                 Button { finish(run: true) } label: { Label("Run Now", systemImage: "play.fill") }
                     .glassButton(prominent: true).controlSize(.large).keyboardShortcut(.defaultAction)
-                    .disabled(access != .granted)
+                    .disabled(access != .granted && access != .closed)
             default:
                 Button("Continue") { go(1) }.glassButton(prominent: true).controlSize(.large).keyboardShortcut(.defaultAction)
             }
@@ -359,7 +360,7 @@ private struct AccessStep: View {
         switch access {
         case .granted: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
         case .denied: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
-        case .notAsked: Image(systemName: "music.note").foregroundStyle(Theme.accent)
+        case .notAsked, .closed: Image(systemName: "music.note").foregroundStyle(Theme.accent)
         case nil: ProgressView().controlSize(.small)
         }
     }
@@ -368,6 +369,7 @@ private struct AccessStep: View {
         switch access {
         case .granted: "Sleeve can use Music"
         case .denied: "Access to Music is turned off"
+        case .closed: "Music isn't open"
         default: "Not allowed yet"
         }
     }
@@ -376,6 +378,7 @@ private struct AccessStep: View {
         switch access {
         case .granted: "You're ready to choose what to check."
         case .denied: "Turn on Music under Sleeve in System Settings → Privacy & Security → Automation, then come back."
+        case .closed: "Click Open Music so Sleeve can see whether it's allowed. If macOS asks, click OK."
         default: "Click Allow, then OK when macOS asks whether Sleeve may control Music."
         }
     }
@@ -384,12 +387,12 @@ private struct AccessStep: View {
         switch access {
         case .denied:
             Button("Open System Settings") { MusicAccess.openSettings() }.glassButton()
-        case .notAsked:
+        case .notAsked, .closed:
             Button {
                 asking = true
                 Task { access = await MusicAccess.check(ask: true); asking = false }
             } label: {
-                if asking { ProgressView().controlSize(.small) } else { Text("Allow…") }
+                if asking { ProgressView().controlSize(.small) } else { Text(access == .closed ? "Open Music" : "Allow…") }
             }
             .glassButton(prominent: true).disabled(asking)
         default: EmptyView()
@@ -408,7 +411,7 @@ private struct NamesStep: View {
         Form {
             Section {
                 Toggle("Japanese songs", isOn: $jp)
-                Toggle("Taiwanese songs", isOn: $tw)
+                Toggle("Chinese songs", isOn: $tw)
                 Toggle("English songs", isOn: $en)
                 Toggle("My own upload songs", isOn: $fixOwn)
                     .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto Sleeve are checked anyway.")
@@ -435,7 +438,7 @@ private struct NeedsAccess: View {
     var body: some View {
         Form {
             Section {
-                Label("Go back and allow access to Music to see your playlists.", systemImage: "lock")
+                Label("Go back a step and open Music or allow access to it to see your playlists.", systemImage: "lock")
                     .foregroundStyle(.secondary)
             }
         }
@@ -444,12 +447,12 @@ private struct NeedsAccess: View {
 }
 
 private struct AutomationStep: View {
-    @EnvironmentObject var engine: Engine
+    @Environment(Engine.self) private var engine
     @AppStorage(Pref.autoWrite) private var autoWrite = false
     @AppStorage(Pref.watchLibrary) private var watchLibrary = false
     @AppStorage(Pref.scheduleOn) private var scheduleOn = false
     @AppStorage(Pref.scheduleHours) private var scheduleHours = 6.0
-    @AppStorage(Pref.backgroundAutoWrite) private var backgroundAutoWrite = true
+    @AppStorage(Pref.backgroundAutoWrite) private var backgroundAutoWrite: Bool?  // nil: as chosen under Writing
     @AppStorage(Pref.notify) private var notify = true
     @AppStorage(Pref.hideDock) private var hideDock = false
     @AppStorage(Pref.keepAwake) private var keepAwake = true
@@ -466,7 +469,7 @@ private struct AutomationStep: View {
             } header: {
                 Text("Writing")
             } footer: {
-                Text("Confident means a complete album with clear evidence. Everything else waits in Review → Pending review, and every write is backed up in History.")
+                Text("Confident means a complete album with clear evidence. Everything else waits in Review, and every write is backed up in History.")
                     .foregroundStyle(.secondary)
             }
             Section {
@@ -475,7 +478,7 @@ private struct AutomationStep: View {
                 if scheduleOn {
                     Stepper("Every \(scheduleHours.formatted()) hours", value: $scheduleHours, in: 1...48, step: 1)
                 }
-                Toggle("Write confident changes in background checks", isOn: $backgroundAutoWrite)
+                Toggle("Write confident changes in background checks", isOn: Binding(get: { backgroundAutoWrite ?? autoWrite }, set: { backgroundAutoWrite = $0 }))
                     .disabled(!watchLibrary && !scheduleOn)
                 Toggle("Notify me when a background check finds changes", isOn: $notify)
                     .disabled(!watchLibrary && !scheduleOn)
@@ -504,7 +507,7 @@ private struct AutomationStep: View {
 }
 
 private struct SummaryStep: View {
-    @EnvironmentObject var engine: Engine
+    @Environment(Engine.self) private var engine
     var access: MusicAccess.State?
     @AppStorage(Pref.autoWrite) private var autoWrite = false
     @AppStorage(Pref.watchLibrary) private var watchLibrary = false
@@ -519,7 +522,7 @@ private struct SummaryStep: View {
     var body: some View {
         Form {
             Section {
-                row("music.note", "Music access", access == .granted ? String(localized: "Allowed") : String(localized: "Not allowed yet"),
+                row("music.note", "Music access", access == .granted ? String(localized: "Allowed") : access == .closed ? String(localized: "Music isn't open") : String(localized: "Not allowed yet"),
                     warn: access != .granted)
                 row("music.note.list", "Sources", sources, warn: !wholeLibrary && engine.sources.isEmpty)
                 row("character.book.closed", "Songs to fix", languages, warn: !jp && !tw && !en)
@@ -527,10 +530,10 @@ private struct SummaryStep: View {
                 row("square.and.pencil", "Writing", autoWrite ? String(localized: "Auto write") : String(localized: "Review first"))
                 row("clock", "Auto run", autoRun)
             } footer: {
-                if access != .granted {
+                if access != .granted && access != .closed {
                     Text("Go back to allow access to Music before the first run.").foregroundStyle(.orange)
                 } else {
-                    Text(autoWrite ? "The first run checks every song in your sources and writes confident changes. The rest waits in Review → Pending review."
+                    Text(autoWrite ? "The first run checks every song in your sources and writes confident changes. The rest waits in Review."
                                    : "The first run checks every song in your sources. Nothing is written until you look at it in Review.")
                         .foregroundStyle(.secondary)
                 }
@@ -554,7 +557,7 @@ private struct SummaryStep: View {
     }
 
     var languages: String {
-        let on = [jp ? String(localized: "Japanese") : nil, tw ? String(localized: "Taiwanese") : nil, en ? String(localized: "English") : nil].compactMap { $0 }
+        let on = [jp ? String(localized: "Japanese") : nil, tw ? String(localized: "Chinese") : nil, en ? String(localized: "English") : nil].compactMap { $0 }
         return on.isEmpty ? String(localized: "None") : on.formatted(.list(type: .and))
     }
 

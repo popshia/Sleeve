@@ -4,8 +4,6 @@ import SwiftUI
 struct SettingsView: View {
     static let tabKey = "settingsTab"
     @AppStorage(tabKey) private var tab = "general"
-    @AppStorage(AppTheme.key) private var theme = AppTheme.classic
-    @AppStorage(TextSize.key) private var textSize = TextSize.standard
 
     var body: some View {
         TabView(selection: $tab) {
@@ -16,8 +14,7 @@ struct SettingsView: View {
             AdvancedSettings().tabItem { Label("Advanced", systemImage: "gearshape.2") }.tag("advanced")
             AboutSettings().tabItem { Label("About", systemImage: "info.circle") }.tag("about")
         }
-        .frame(width: 560 * textSize.scale, height: 460 * textSize.scale)
-        .id("\(theme)-\(textSize)")
+        .frame(width: TextSize.of(560), height: TextSize.of(460))
         .font(.app(.body))
         .tint(Theme.accent)
     }
@@ -43,7 +40,7 @@ struct ActionRow<Action: View>: View {
 
 /// Languages, whole library and the playlists and folders to check. Shown from the Deck's Sources row.
 struct SourcesPanel: View {
-    @EnvironmentObject var engine: Engine
+    @Environment(Engine.self) private var engine
     var languages = true       // setup asks about languages on its own page
     var pruneMissing = false   // setup drops sources this library doesn't have (the defaults are examples)
     var showNames = false      // Settings → Sources also picks the store names come from
@@ -105,7 +102,7 @@ struct SourcesPanel: View {
                 Image(systemName: p.kind == "folderPlaylist" ? "folder" : "music.note.list").foregroundStyle(.secondary)
                 Text(p.name.trimmingCharacters(in: .whitespaces))
                 if p.kind == "folderPlaylist", case let on = includedInside(p, selected, folderOn: byFolder != nil), on > 0 {
-                    Text("\(on) on").font(.app(.caption)).foregroundStyle(.tint)  // visible while the folder is collapsed
+                    Text("\(on) on").font(.app(.caption)).foregroundStyle(Theme.accentText)  // visible while the folder is collapsed
                 }
                 Spacer()
                 Text("\(p.count)").foregroundStyle(.secondary).monospacedDigit()
@@ -139,7 +136,7 @@ struct SourcesPanel: View {
             if languages {
                 Section("Songs to fix") {
                     Toggle("Japanese songs", isOn: $jp)
-                    Toggle("Taiwanese songs", isOn: $tw)
+                    Toggle("Chinese songs", isOn: $tw)
                     Toggle("English songs", isOn: $en)
                     Toggle("My own upload songs", isOn: $fixOwn)
                         .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto Sleeve are checked anyway.")
@@ -207,31 +204,29 @@ struct SourcesPanel: View {
 }
 
 struct GeneralSettings: View {
-    @EnvironmentObject var engine: Engine
+    @Environment(Engine.self) private var engine
     @AppStorage(Pref.hideDock) private var hideDock = false
     @AppStorage(Pref.keepAwake) private var keepAwake = true
-    @AppStorage(AppTheme.key) private var theme = AppTheme.classic
-    @AppStorage(TextSize.key) private var textSize = TextSize.standard
     @State private var language = AppLanguage.chosen
 
     var body: some View {
+        @Bindable var look = Appearance.shared
         Form {
             Section {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
                     ForEach(AppTheme.allCases) { t in
-                        ThemePreview(theme: t, selected: theme == t)
-                            .onTapGesture { theme = t }
+                        Button { look.theme = t } label: { ThemePreview(theme: t, selected: look.theme == t) }.buttonStyle(.plain)
                     }
                 }
                 .padding(.vertical, 4)
             } header: {
                 Text("Theme")
             } footer: {
-                Text("Colors for buttons, the record label and the language badges. Status colors stay the same: orange for Pending review, green for written.")
+                Text("Colors for buttons, the record label and the language badges. Status colors stay the same: orange for albums to review, green for written. Sleeve is always dark, whatever macOS uses.")
                     .foregroundStyle(.secondary)
             }
             Section {
-                Picker("Text size", selection: $textSize) {
+                Picker("Text size", selection: $look.textSize) {
                     ForEach(TextSize.allCases) { Text($0.name).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -251,7 +246,7 @@ struct GeneralSettings: View {
             } header: {
                 Text("Language")
             } footer: {
-                Text("The language of Sleeve's own windows and menus. Song names come from the store chosen under Albums.")
+                Text("The language of Sleeve's own windows and menus. Song names come from the store chosen under Sources.")
                     .foregroundStyle(.secondary)
             }
             Section("App") {
@@ -266,11 +261,12 @@ struct GeneralSettings: View {
 }
 
 struct AutomationSettings: View {
-    @EnvironmentObject var engine: Engine
+    @Environment(Engine.self) private var engine
     @AppStorage(Pref.scheduleOn) private var scheduleOn = false
     @AppStorage(Pref.scheduleHours) private var scheduleHours = 6.0
     @AppStorage(Pref.watchLibrary) private var watchLibrary = false
-    @AppStorage(Pref.backgroundAutoWrite) private var backgroundAutoWrite = true
+    @AppStorage(Pref.autoWrite) private var autoWrite = false
+    @AppStorage(Pref.backgroundAutoWrite) private var backgroundAutoWrite: Bool?  // nil: as the Deck's Mode says
     @AppStorage(Pref.notify) private var notify = true
 
     var body: some View {
@@ -288,12 +284,12 @@ struct AutomationSettings: View {
                 Text("Background checks only look at songs Sleeve has not seen before.").foregroundStyle(.secondary)
             }
             Section {
-                Toggle("Write confident changes in background checks", isOn: $backgroundAutoWrite)
+                Toggle("Write confident changes in background checks", isOn: Binding(get: { backgroundAutoWrite ?? autoWrite }, set: { backgroundAutoWrite = $0 }))
                 Toggle("Notify me when a background check finds changes", isOn: $notify)
             } header: {
                 Text("What to do")
             } footer: {
-                Text("Uncertain changes always wait in Albums → Pending review.").foregroundStyle(.secondary)
+                Text("Writing follows the Deck's Mode until you change it here. Uncertain changes always wait in Review.").foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -310,7 +306,8 @@ struct AlbumSettings: View {
 /// What Sleeve remembers you chose: albums whose names you kept (Keep current names, or restored from History)
 /// and artist names you picked on Duplicate artists. Forgetting one lets runs suggest new names for it again.
 struct MemorySettings: View {
-    @EnvironmentObject var engine: Engine
+    @Environment(Engine.self) private var engine
+    @State private var forgetting = false
 
     var body: some View {
         Form {
@@ -331,7 +328,13 @@ struct MemorySettings: View {
                     }
                 }
             } header: {
-                Text("Albums that keep their names")
+                HStack {
+                    Text("Albums that keep their names")
+                    Spacer()
+                    if engine.kept.count > 1 {
+                        Button("Forget All…") { forgetting = true }.controlSize(.small).disabled(engine.busy)
+                    }
+                }
             } footer: {
                 Text("Albums you chose Keep current names for, or restored from History. Runs don't suggest the same names for them again, and Auto write leaves them alone.")
                     .foregroundStyle(.secondary)
@@ -376,9 +379,9 @@ struct MemorySettings: View {
             } footer: {
                 Text("Albums you chose Keep Separate for on Split albums. Check Library doesn't list them together again.").foregroundStyle(.secondary)
             }
-            if engine.sharedFile != nil {
+            if engine.sharesMemory {
                 Section {
-                    Text("Albums and artist names you keep, and albums you remove from Not found, are shared with Sleeve on your other Macs through iCloud Drive, in its Sleeve folder.")
+                    Text("Albums and artist names you keep, and albums you remove from Not found, are shared with Sleeve on your other Macs through iCloud Drive, in its ReTag folder (Sleeve's earlier name).")
                         .foregroundStyle(.secondary)
                 } header: {
                     Text("Your other Macs")
@@ -386,6 +389,11 @@ struct MemorySettings: View {
             }
         }
         .formStyle(.grouped)
+        .confirmationDialog(plain(AttributedString(localized: "Forget ^[\(engine.kept.count) album](inflect: true)?")), isPresented: $forgetting) {
+            Button("Forget All", role: .destructive) { engine.forgetKept(engine.kept) }
+        } message: {
+            Text("Their suggested names go back to Review, on your other Macs too.")
+        }
     }
 
     static func unique(_ names: [String]) -> String {
@@ -395,8 +403,8 @@ struct MemorySettings: View {
 }
 
 struct AboutSettings: View {
-    @EnvironmentObject var updater: Updater
-    @EnvironmentObject var engine: Engine
+    @Environment(Updater.self) private var updater
+    @Environment(Engine.self) private var engine
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
 
     var body: some View {
@@ -461,11 +469,12 @@ struct AboutSettings: View {
 }
 
 struct AdvancedSettings: View {
-    @EnvironmentObject var engine: Engine
+    @Environment(Engine.self) private var engine
     @AppStorage(Pref.onboarded) private var onboarded = true
     @AppStorage(Pref.onboardingStep) private var onboardingStep = 0
     @Environment(\.openWindow) private var openWindow
     @State private var done: String?
+    @State private var forgetting = false
 
     /// Asks where to save the debug report, then writes it there.
     func exportReport() async {
@@ -488,11 +497,15 @@ struct AdvancedSettings: View {
             }
             Section {
                 ActionRow(title: "Checked songs", detail: "The next run looks at every song again, not only new ones, and lists albums you removed from Not found again.") {
-                    Button("Forget") { engine.forgetSeen(); done = String(localized: "The next run will look at every song again.") }
+                    Button("Forget…") { forgetting = true }.disabled(engine.busy)
+                        .confirmationDialog("Forget which songs Sleeve has checked?", isPresented: $forgetting) {
+                            Button("Forget", role: .destructive) { engine.forgetSeen(); done = String(localized: "The next run will look at every song again.") }
+                        } message: {
+                            Text("Checking a big library again can take hours. Albums you removed from Not found are listed again, on your other Macs too.")
+                        }
                 }
                 ActionRow(title: "Catalog cache", detail: "Album lookups saved on this Mac. The next run asks Apple's store again, so it's slower.") {
-                    Button("Clear Cache", role: .destructive) { Task { await engine.clearCache(); done = String(localized: "Cache cleared.") } }
-                        .buttonStyle(.borderedProminent).tint(.red)
+                    Button("Clear Cache") { Task { await engine.clearCache(); done = String(localized: "Cache cleared.") } }
                 }
                 ActionRow(title: "Setup", detail: "Walks through access to Music, sources, store and automation again. Your albums and history are kept.") {
                     Button("Set Up Again…") {
@@ -507,36 +520,6 @@ struct AdvancedSettings: View {
                 Text("Start over")
             } footer: {
                 if let done { Text(done).foregroundStyle(.secondary) }
-            }
-            Section {
-                if engine.kept.isEmpty {
-                    Text("No albums kept.").foregroundStyle(.secondary)
-                } else {
-                    ForEach(engine.kept) { r in
-                        HStack(spacing: 10) {
-                            Sleeve(artwork: r.artworkURL(size: 80), size: 32)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(r.key.album).lineLimit(1)
-                                Text("\(r.displayArtist) · ^[\(r.changes.count) track](inflect: true)")
-                                    .font(.app(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Spacer(minLength: 8)
-                            Button("Forget") { engine.forgetKept([r]) }.disabled(engine.busy)
-                        }
-                    }
-                }
-            } header: {
-                HStack {
-                    Text("Kept names")
-                    Spacer()
-                    if engine.kept.count > 1 {
-                        Button("Forget All") { engine.forgetKept(engine.kept) }
-                            .controlSize(.small).disabled(engine.busy)
-                    }
-                }
-            } footer: {
-                Text("Albums you chose Keep current names for. Forgetting one puts it back in Pending review.")
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

@@ -3,35 +3,73 @@ import SwiftUI
 
 @main
 struct SleeveApp: App {
-    @StateObject private var engine = Engine()
-    @StateObject private var updater = Updater()
+    @State private var engine: Engine
+    @State private var updater = Updater()
     @Environment(\.openWindow) private var openWindow
 
     init() {
         if Updater.renameLegacyBundle() { exit(0) }  // before Engine starts: the copy at Sleeve.app takes over
+        _engine = State(initialValue: Engine())
     }
 
     var body: some Scene {
         Window("Sleeve", id: "main") {
             ContentView()
-                .environmentObject(engine)
-                .environmentObject(updater)
+                .environment(engine)
+                .environment(updater)
                 .frame(minWidth: 720, minHeight: 500)
                 .onAppear { engine.applySettings() }
         }
+        .commands { SleeveCommands(engine: engine) }
         Settings {
-            SettingsView().environmentObject(engine).environmentObject(updater)
+            SettingsView().environment(engine).environment(updater)
         }
         MenuBarExtra {
-            MenuContent().environmentObject(engine)
+            MenuContent().environment(engine)
         } label: {
             Image(systemName: engine.busy ? "music.note.list" : "music.note")
         }
     }
 }
 
+/// The menu bar's View and Library menus: every page and check, with their shortcuts.
+struct SleeveCommands: Commands {
+    var engine: Engine
+    @AppStorage("lastPane") private var pane = Pane.overview
+    @AppStorage(Pref.onboarded) private var onboarded = false
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(before: .sidebar) {
+            page("Deck", .overview, "1")
+            page("Review", .albums, "2")
+            page("Duplicate artists", .artists, "3")
+            page("Split albums", .splits, "4")
+            page("History", .history, "5")
+            Divider()
+        }
+        CommandMenu("Library") {
+            Button("Run") { engine.runNow() }.keyboardShortcut("r").disabled(engine.busy || !onboarded)
+            Button("Stop") { engine.stop() }.keyboardShortcut(".")
+                .disabled(!(engine.running && !engine.stopping || engine.progress != nil && !engine.writeStopping))
+            Divider()
+            Button("Check for Duplicate Artists") { show(.artists); Task { await engine.findArtists() } }.disabled(engine.busy || !onboarded)
+            Button("Check for Split Albums") { show(.splits); Task { await engine.findSplits() } }.disabled(engine.busy || !onboarded)
+        }
+    }
+
+    func page(_ title: LocalizedStringKey, _ to: Pane, _ key: KeyEquivalent) -> some View {
+        Button(title) { show(to) }.keyboardShortcut(key).disabled(!onboarded)
+    }
+
+    func show(_ to: Pane) {
+        pane = to
+        openWindow(id: "main")
+    }
+}
+
 struct MenuContent: View {
-    @EnvironmentObject var engine: Engine
+    @Environment(Engine.self) private var engine
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
@@ -47,10 +85,10 @@ struct MenuContent: View {
         }
         if case let n = engine.review.count, n > 0 { Text(plain(AttributedString(localized: "^[\(n) album](inflect: true) to review"))) }
         Divider()
-        if engine.running {
-            Button("Stop") { engine.stop() }
+        if engine.running || engine.progress != nil {
+            Button("Stop") { engine.stop() }.disabled(engine.stopping || engine.writeStopping)
         } else {
-            Button("Run") { engine.runNow() }.disabled(engine.writing)
+            Button("Run") { engine.runNow() }.disabled(engine.busy)
         }
         Divider()
         Button("Open Sleeve") {
@@ -64,37 +102,5 @@ struct MenuContent: View {
         .keyboardShortcut(",")
         Divider()
         Button("Quit Sleeve") { NSApp.terminate(nil) }.keyboardShortcut("q")
-    }
-}
-
-/// With "Hide Dock icon" on, Sleeve is a menu bar app while no window is open. macOS shows an app's own menus
-/// (Sleeve ▸ Settings…) only for a regular app, so Sleeve is one, Dock icon included, while a window is open.
-@MainActor
-enum DockIcon {
-    private static var observing = false
-
-    static func update() {
-        guard let app = NSApp else { return }
-        startObserving()
-        let windowOpen = app.windows.contains { w in
-            w.styleMask.contains(.titled) && !(w is NSPanel) && (w.isVisible || w.isMiniaturized)
-        }
-        let policy: NSApplication.ActivationPolicy = UserDefaults.standard.bool(forKey: Pref.hideDock) && !windowOpen ? .accessory : .regular
-        guard app.activationPolicy() != policy else { return }
-        app.setActivationPolicy(policy)
-        if policy == .regular && windowOpen { app.activate(ignoringOtherApps: true) }  // so the menu bar shows Sleeve's menus
-    }
-
-    private static func startObserving() {
-        guard !observing else { return }
-        observing = true
-        // occlusion changes catch a window that appears without becoming key (Settings opened from the menu bar icon)
-        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification,
-                     NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                // willClose comes while the window is still up: look again once it has gone
-                DispatchQueue.main.async { MainActor.assumeIsolated { update() } }
-            }
-        }
     }
 }

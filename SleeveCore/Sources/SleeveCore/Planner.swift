@@ -17,6 +17,8 @@ public struct Planner: Sendable {
     public var names: NameSource
     /// Artist names you chose to keep (other name -> kept name): new names never bring the other ones back.
     public var keepNames: [String: String] = [:]
+    /// Lookups in a row the store didn't answer.
+    var strikes = 0
 
     public init(catalog: Catalog, lookupStores: [String] = ["gb"], regions: Set<Region> = [.jp, .tw, .en], names: NameSource = .own) {
         self.catalog = catalog; self.lookupStores = lookupStores; self.regions = regions; self.names = names
@@ -45,8 +47,33 @@ public struct Planner: Sendable {
         Matcher.isCJK(t.name) && Matcher.isCJK(t.album) && Matcher.isCJK(t.artist)
     }
 
+    /// One failed lookup costs its album, not the run. Without a connection, or after three in a row without an
+    /// answer, the rest would fail too: then it ends the run.
+    mutating func tolerate(_ error: Error) throws {
+        if error is Catalog.LookupError { return }
+        guard let e = error as? URLError, ![.notConnectedToInternet, .networkConnectionLost, .cancelled].contains(e.code) else { throw error }
+        strikes += 1
+        if strikes >= 3 { throw error }
+    }
+
+    /// These albums in one store, and the ones it couldn't look up.
+    mutating func rows(_ ids: [Int], store: String, failed: inout Set<Int>) async throws -> [Int: [CatalogTrack]] {
+        guard !ids.isEmpty else { return [:] }
+        do {
+            let out = try await catalog.albumTracks(ids, store: store)
+            strikes = 0
+            failed.formUnion(Set(ids).subtracting(out.keys))
+            return out
+        } catch {
+            try tolerate(error)
+            failed.formUnion(ids)
+            return [:]
+        }
+    }
+
     /// Resolve a batch of albums: one search per album, then the album lookups for the whole batch
     /// in a few requests (3 requests per 10 albums instead of 30). `searching` reports progress.
+    /// Albums the catalog couldn't answer for come back as lookupFailed.
     public mutating func resolve(_ batch: [Group], searching: @Sendable (AlbumKey, String?) async -> Void = { _, _ in }) async throws -> [AlbumRecord] {
         var recs: [AlbumRecord] = [], hits: [Int: (track: CatalogTrack, store: String)] = [:]
         for (i, g) in batch.enumerated() {
@@ -56,28 +83,35 @@ public struct Planner: Sendable {
             rec.memberIDs = g.members.map(\.persistentID)
             rec.members = g.members.map { Member(id: $0.persistentID, disc: $0.discNumber, track: $0.trackNumber, cloud: $0.cloud, title: $0.name) }
             let term = "\(g.seed.name) \(g.seed.artist)"
-            if Self.alreadyOriginal(g.seed) {
-                // one search in the matching store, only to learn the catalog album for split detection
-                let store = Matcher.has(g.seed.name + g.seed.album + g.seed.artist, Matcher.kana) ? "jp" : "tw"
-                if let h = Matcher.findCollection(g.seed, in: try await catalog.searchSong(term, store: store)) {
-                    rec.collectionId = h.collectionId
-                    rec.artwork = h.artworkUrl100
-                    await searching(g.key, h.artworkUrl100)
+            do {
+                if Self.alreadyOriginal(g.seed) {
+                    // one search in the matching store, only to learn the catalog album for split detection
+                    let store = Matcher.has(g.seed.name + g.seed.album + g.seed.artist, Matcher.kana) ? "jp" : "tw"
+                    if let h = Matcher.findCollection(g.seed, in: try await catalog.searchSong(term, store: store)) {
+                        rec.collectionId = h.collectionId
+                        rec.artwork = h.artworkUrl100
+                        await searching(g.key, h.artworkUrl100)
+                    }
+                    rec.status = .noChange
+                } else if let (hit, store) = try await find(g.seed, term: term), let cid = hit.collectionId {
+                    rec.collectionId = cid
+                    rec.artwork = hit.artworkUrl100
+                    hits[i] = (hit, store)
+                    await searching(g.key, hit.artworkUrl100)
                 }
-                rec.status = .noChange
-            } else if let (hit, store) = try await find(g.seed, term: term), let cid = hit.collectionId {
-                rec.collectionId = cid
-                rec.artwork = hit.artworkUrl100
-                hits[i] = (hit, store)
-                await searching(g.key, hit.artworkUrl100)
+                strikes = 0
+            } catch {
+                try tolerate(error)
+                rec.status = .lookupFailed
             }
             recs.append(rec)
         }
         let ids = hits.values.compactMap(\.track.collectionId)
         guard !ids.isEmpty else { return recs }
+        var failed = Set<Int>()
         var source: [Int: [CatalogTrack]] = [:]  // each album as listed in the store that found it
         for (store, found) in Dictionary(grouping: hits.values, by: \.store) {
-            source.merge(try await catalog.albumTracks(found.compactMap(\.track.collectionId), store: store)) { a, _ in a }
+            source.merge(try await rows(found.compactMap(\.track.collectionId), store: store, failed: &failed)) { a, _ in a }
         }
         // only the stores each album needs: a genre that settles the region leaves just the store the names come
         // from, a region turned off leaves none, so a batch of such albums skips whole requests
@@ -87,13 +121,15 @@ public struct Planner: Sendable {
         func needing(_ keep: (Region?) -> Bool) -> [Int] { ids.filter { keep(byGenre[$0]) } }
         let regions = regions, names = names
         let off = { (r: Region?) in r.map { !regions.contains($0) } ?? false }
-        let twAll = try await catalog.albumTracks(needing { !off($0) && ($0 != .jp || names == .taiwan) }, store: "tw")
-        let jpAll = try await catalog.albumTracks(needing { r in !off(r) && r != .tw && (r != .jp || names == .own) }
-                                                  + needing { $0 == .jp && !off($0) && names == .taiwan }.filter { twAll[$0]?.isEmpty ?? true },
-                                                  store: "jp")
-        let usAll = regions.contains(.en) ? try await catalog.albumTracks(needing { $0 == nil }, store: "us") : [:]
+        let twAll = try await rows(needing { !off($0) && ($0 != .jp || names == .taiwan) }, store: "tw", failed: &failed)
+        let jpAll = try await rows(needing { r in !off(r) && r != .tw && (r != .jp || names == .own) }
+                                   + needing { $0 == .jp && !off($0) && names == .taiwan }.filter { twAll[$0]?.isEmpty ?? true },
+                                   store: "jp", failed: &failed)
+        let usAll = regions.contains(.en) ? try await rows(needing { $0 == nil }, store: "us", failed: &failed) : [:]
         for (i, (hit, _)) in hits {
             let g = batch[i], cid = hit.collectionId!
+            // an empty answer would read as "not sold here" and decide the language wrongly
+            if failed.contains(cid) { recs[i].status = .lookupFailed; continue }
             let src = source[cid] ?? [], jp = jpAll[cid] ?? [], tw = twAll[cid] ?? [], us = usAll[cid] ?? []
             let matched = Matcher.matchMembers(g.members, source: src)
             guard let (region, evidence) = Matcher.pickRegion(genre: hit.primaryGenreName ?? g.seed.genre, jp: jp, tw: tw, us: us) else {
@@ -116,7 +152,7 @@ public struct Planner: Sendable {
                 return ArtistNames.apply(keepNames, to: TrackChange(persistentID: pid, before: after.keys.reduce(into: [:]) { $0[$1] = t.value($1) },
                                                                     after: after, title: t.name))
             }
-            recs[i].status = matched.count < g.members.count ? .partial : (recs[i].changes.isEmpty ? .noChange : .change)
+            recs[i].status = !Matcher.complete(g.members, matched, target) ? .partial : (recs[i].changes.isEmpty ? .noChange : .change)
         }
         return recs
     }

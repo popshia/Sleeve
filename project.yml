@@ -16,6 +16,7 @@ settings:
     CURRENT_PROJECT_VERSION: "32"
     SWIFT_EMIT_LOC_STRINGS: YES            # fills Localizable.xcstrings from the code at build time
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SLEEVE_UPDATE_KEY: "6zyboAMXTU7ajuDccYSWQwxMaD67w7MXf8/txyYl8Lk="                  # the public key from `swift scripts/signing.swift keygen`; updates are checked against it
 targets:
   Sleeve:
     type: application
@@ -36,6 +37,7 @@ targets:
         NSAppleMusicUsageDescription: Sleeve reads how Music groups your songs into albums, to find albums Music shows twice.
         NSAppleEventsUsageDescription: Sleeve reads your Music playlists and writes original-language song, artist and album names.
         NSHighResolutionCapable: true
+        SleeveUpdateKey: $(SLEEVE_UPDATE_KEY)
         UTImportedTypeDeclarations:          # songs and albums dragged from Music
           - UTTypeIdentifier: com.apple.Music.Oidl
             UTTypeConformsTo: [public.data]
@@ -55,11 +57,30 @@ targets:
         ENABLE_HARDENED_RUNTIME: NO
         ENABLE_APP_SANDBOX: NO
         COMBINE_HIDPI_IMAGES: YES
+  SleeveTests:
+    # Runs on its own, never inside the app: a hosted test would start the real Engine on your data.
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - SleeveTests
+      - path: Sleeve
+        excludes: [SleeveApp.swift, Info.plist, "*.xcassets", "*.xcstrings", "*.icon"]
+    dependencies:
+      - package: SleeveCore
+        product: SleeveCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.retag.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_EMIT_LOC_STRINGS: NO
+        CODE_SIGN_IDENTITY: "-"
 schemes:
   Sleeve:
     build:
       targets:
         Sleeve: all
+    test:
+      targets: [SleeveTests]
     run:
       config: Debug
     archive:

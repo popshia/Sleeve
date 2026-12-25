@@ -8,7 +8,6 @@ public struct ArtistChoice: Codable, Hashable, Sendable {
     public init(keep: String, others: [String]) { self.keep = keep; self.others = others }
 }
 
-/// The names of one artist found in the library or the catalog, with how many songs use each now.
 /// Where a name comes from: the Apple Music stores that credit it, and the artist's catalog ID when one store
 /// credits the name alone.
 public struct ArtistSource: Codable, Hashable, Sendable {
@@ -18,6 +17,7 @@ public struct ArtistSource: Codable, Hashable, Sendable {
     public init(stores: [String], artistId: Int? = nil) { self.stores = stores; self.artistId = artistId }
 }
 
+/// The names of one artist found in the library or the catalog, with how many songs use each now.
 public struct ArtistGroup: Codable, Hashable, Sendable {
     public var names: [String]
     public var songs: [String: Int]
@@ -85,11 +85,38 @@ public enum ArtistNames {
         return zip(x, y).filter { $0 != $1 }
     }
 
+    /// How many songs credit each artist. A library repeats its credits, so each one is taken apart once.
+    public static func songCounts(_ library: [LocalTrack]) -> [String: Int] {
+        var parts: [String: [String]] = [:], out: [String: Int] = [:]
+        func names(_ credit: String) -> [String] {
+            if let known = parts[credit] { return known }
+            let n = split(credit)
+            parts[credit] = n
+            return n
+        }
+        for t in library { for n in Set(names(t.artist) + names(t.albumArtist)) { out[n, default: 0] += 1 } }
+        return out
+    }
+
+    /// Every song of the library that `map` renames, with its names before and after.
+    public static func renames(in library: [LocalTrack], _ map: [String: String]) -> (before: [String: [Field: String]], after: [String: [Field: String]]) {
+        var before: [String: [Field: String]] = [:], after: [String: [Field: String]] = [:], known: [Field: [String: String]] = [:]
+        for t in library {
+            for f in Field.allCases {
+                let v = t.value(f)
+                guard map.keys.contains(where: v.contains) else { continue }
+                let n = known[f]?[v] ?? rename(v, field: f, map)
+                known[f, default: [:]][v] = n
+                if n != v { after[t.persistentID, default: [:]][f] = n; before[t.persistentID, default: [:]][f] = v }
+            }
+        }
+        return (before, after)
+    }
+
     /// Names joined by `pairs`, and names in the library that differ only in case or width (VAUNDY, Vaundy),
     /// counted in the library's songs. Only artists with at least one song.
     public static func groups(pairs: [(String, String)], library: [LocalTrack]) -> [ArtistGroup] {
-        var songs: [String: Int] = [:]
-        for t in library { for n in Set(split(t.artist) + split(t.albumArtist)) { songs[n, default: 0] += 1 } }
+        let songs = songCounts(library)
         var root: [String: String] = [:]
         func find(_ n: String) -> String { var n = n; while let r = root[n], r != n { n = r }; return n }
         func join(_ a: String, _ b: String) {

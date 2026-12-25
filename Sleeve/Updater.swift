@@ -1,10 +1,11 @@
 import AppKit
+import CryptoKit
 import SwiftUI
 
 /// Checks GitHub for a newer release and installs its dmg in place of the running app.
 /// Reads the public releases Atom feed rather than the REST API, which allows only 60 anonymous calls an hour per IP.
-@MainActor
-final class Updater: ObservableObject {
+@MainActor @Observable
+final class Updater {
     nonisolated static let repo = "popshia/Sleeve"
     static let skipKey = "skippedVersion"
     static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
@@ -14,16 +15,17 @@ final class Updater: ObservableObject {
         var version: String
         var id: String { version }
         var page: URL { URL(string: "https://github.com/\(Updater.repo)/releases/tag/v\(version)")! }
+        var signature: URL { dmg.appendingPathExtension("sig") }
         var dmg: URL { URL(string: "https://github.com/\(Updater.repo)/releases/download/v\(version)/Sleeve-\(version).dmg")! }
     }
 
-    @Published var available: Release?  // presents the update sheet
-    @Published var update: Release?     // a newer release found by the last check, for Settings → About's Install Update
-    @Published var status: String?      // last check's result, for Settings
-    @Published var checking = false
-    @Published var installing: String?  // progress text while updating
-    @Published var releases: [PastRelease] = []  // newest first, for the About page
-    @Published var historyError: String?
+    var available: Release?  // presents the update sheet
+    var update: Release?     // a newer release found by the last check, for Settings → About's Install Update
+    var status: String?      // last check's result, for Settings
+    var checking = false
+    var installing: String?  // progress text while updating
+    var releases: [PastRelease] = []  // newest first, for the About page
+    var historyError: String?
 
     /// The releases feed, always fetched fresh: release notes can be edited after a release.
     static var feedRequest: URLRequest {
@@ -100,6 +102,13 @@ final class Updater: ObservableObject {
             installing = String(localized: "Downloading Sleeve \(r.version)…")
             let (file, response) = try await URLSession.shared.download(from: r.dmg)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError(String(localized: "The download for \(r.version) isn't there.")) }
+            if let key = Self.publicKey {
+                let (signature, answer) = try await URLSession.shared.data(from: r.signature)
+                guard (answer as? HTTPURLResponse)?.statusCode == 200,
+                      Self.isSigned(try Data(contentsOf: file), signature: signature, key: key) else {
+                    throw UpdateError(String(localized: "The download isn't signed by Sleeve's developer, so it wasn't installed."))
+                }
+            }
             installing = String(localized: "Installing…")
             let work = FileManager.default.temporaryDirectory.appendingPathComponent("SleeveUpdate-\(UUID().uuidString)")
             let mount = work.appendingPathComponent("mount"), staged = work.appendingPathComponent("Sleeve.app")
@@ -111,8 +120,9 @@ final class Updater: ObservableObject {
             guard version == r.version else { throw UpdateError(String(localized: "The downloaded app is version \(version ?? "?"), not \(r.version).")) }
             try? await run("/usr/bin/hdiutil", "detach", mount.path, "-quiet")
 
-            // installed under the new name, so an older ReTag.app becomes Sleeve.app
-            let target = app.deletingLastPathComponent().appendingPathComponent("Sleeve.app")
+            // installed under the new name, so an older ReTag.app becomes Sleeve.app, unless another app has that name
+            var target = app.deletingLastPathComponent().appendingPathComponent("Sleeve.app")
+            if let there = Bundle(url: target), there.bundleIdentifier != Bundle.main.bundleIdentifier { target = app }
             try Self.relauncher(pid: ProcessInfo.processInfo.processIdentifier, old: app, staged: staged, target: target).run()
             available = nil  // AppKit won't quit while the sheet is up
             try? await Task.sleep(for: .milliseconds(400))
@@ -122,6 +132,18 @@ final class Updater: ObservableObject {
             status = String(localized: "Update failed: \(error.localizedDescription)")
             available = nil
         }
+    }
+
+    /// The key updates are signed with (scripts/signing.swift). Nil in builds made before there was one: those can't check.
+    static var publicKey: String? {
+        (Bundle.main.object(forInfoDictionaryKey: "SleeveUpdateKey") as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    nonisolated static func isSigned(_ data: Data, signature: Data, key: String) -> Bool {
+        guard let raw = Data(base64Encoded: key), let key = try? Curve25519.Signing.PublicKey(rawRepresentation: raw),
+              let signature = Data(base64Encoded: String(decoding: signature, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        else { return false }
+        return key.isValidSignature(signature, for: data)
     }
 
     /// ReTag 3.3.5 and older install updates as ReTag.app. Renames that bundle to Sleeve.app and starts a helper
@@ -144,26 +166,34 @@ final class Updater: ObservableObject {
     }
 
     /// A helper that outlives Sleeve: it waits for this process to quit, swaps the new bundle in and opens it.
-    /// If the swap fails it still opens whichever copy is there, so the app always comes back. It logs to
-    /// update.log in Sleeve's support folder.
-    nonisolated static func relauncher(pid: Int32, old: URL, staged: URL, target: URL) throws -> Process {
+    /// The old copy is only deleted once the new one is in place, and put back when the swap fails, so the app always
+    /// comes back. It logs to update.log in Sleeve's support folder.
+    /// `log` and `open` are for tests.
+    nonisolated static func relauncher(pid: Int32, old: URL, staged: URL, target: URL, log: URL? = nil, open: String = "/usr/bin/open") throws -> Process {
         let script = #"""
         echo "$(date -u +%FT%TZ) waiting for $0 to quit"
         while kill -0 "$0" 2>/dev/null; do sleep 0.2; done
-        if rm -rf "$1" && mv "$2" "$3"; then echo "installed $3"; else echo "couldn't replace $1"; fi
+        rm -rf "$3.new" "$3.old"
+        # next to the old copy first: from another disk this is the step that takes time and can fail
+        if ! mv "$2" "$3.new"; then rm -rf "$3.new"; echo "couldn't copy the new version"
+        elif [ -e "$3" ] && ! mv "$3" "$3.old"; then rm -rf "$3.new"; echo "couldn't move $3 aside"
+        elif ! mv "$3.new" "$3"; then [ -e "$3.old" ] && mv "$3.old" "$3"; rm -rf "$3.new"; echo "couldn't replace $3"
+        else rm -rf "$3.old"; [ "$1" = "$3" ] || rm -rf "$1"; echo "installed $3"; fi
         for app in "$3" "$1" "$2"; do
           [ -d "$app" ] || continue
-          for try in 1 2 3; do /usr/bin/open "$app" && { echo "opened $app"; exit 0; }; sleep 1; done
+          for try in 1 2 3; do "$4" "$app" && { echo "opened $app"; exit 0; }; sleep 1; done
         done
         echo "couldn't open Sleeve"
         """#
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sleeve")
-        try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        let log = support.appendingPathComponent("update.log")
+        let log = try log ?? {
+            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sleeve")
+            try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+            return support.appendingPathComponent("update.log")
+        }()
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", script, "\(pid)", old.path, staged.path, target.path]
+        p.arguments = ["-c", script, "\(pid)", old.path, staged.path, target.path, open]
         if let h = try? FileHandle(forWritingTo: log) { p.standardOutput = h; p.standardError = h }
         return p
     }
@@ -243,8 +273,8 @@ struct PastRelease: Identifiable {
 
 /// Shown when a newer release is out: its notes, and the choice to update, wait, or skip that version.
 struct UpdateSheet: View {
-    @EnvironmentObject var updater: Updater
-    @EnvironmentObject var engine: Engine
+    @Environment(Updater.self) private var updater
+    @Environment(Engine.self) private var engine
     var release: Updater.Release
 
     var body: some View {

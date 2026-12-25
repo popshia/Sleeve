@@ -133,7 +133,7 @@ public enum Matcher {
             if let v = localized(t.name, r.trackName, latin: latin) { writes[t.persistentID, default: [:]][.name] = v }
             if let v = localized(t.artist, r.artistName, latin: latin) { writes[t.persistentID, default: [:]][.artist] = v }
         }
-        guard matched.count == members.count, !target.isEmpty, let first = members.first else { return writes }
+        guard complete(members, matched, target), let first = members.first else { return writes }
         let album = localized(first.album, mostCommon(target.compactMap(\.collectionName)), latin: latin)
         // album artist: translate through a track whose source artist equals the local album artist
         let aaSource = first.albumArtist.isEmpty ? first.artist : first.albumArtist
@@ -144,6 +144,12 @@ public enum Matcher {
             if let albumArtist, !t.albumArtist.isEmpty { writes[t.persistentID, default: [:]][.albumArtist] = albumArtist }
         }
         return writes
+    }
+
+    /// Every song was matched and is sold in the store the names come from. Otherwise the album is Partial.
+    static func complete(_ members: [LocalTrack], _ matched: [String: Int], _ target: [CatalogTrack]) -> Bool {
+        let sold = Set(target.compactMap(\.trackId))
+        return !sold.isEmpty && members.allSatisfy { matched[$0.persistentID].map(sold.contains) ?? false }
     }
 
     static func mostCommon(_ xs: [String]) -> String? {
