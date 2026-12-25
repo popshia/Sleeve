@@ -12,8 +12,8 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "4.0.1"
-    CURRENT_PROJECT_VERSION: "32"
+    MARKETING_VERSION: "4.1"
+    CURRENT_PROJECT_VERSION: "33"
     SWIFT_EMIT_LOC_STRINGS: YES            # fills Localizable.xcstrings from the code at build time
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SLEEVE_UPDATE_KEY: "6zyboAMXTU7ajuDccYSWQwxMaD67w7MXf8/txyYl8Lk="                  # the public key from `swift scripts/signing.swift keygen`; updates are checked against it
